@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Meet the experienced doctors at Mercy General Hospital. Search by name and filter by department.">
+  <title>Our Doctors | Mercy General Hospital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Merriweather:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="Mercy General Hospital home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Mercy General</span>
+          <span class="brand-tagline">Hospital &amp; Medical Center</span>
+        </span>
+      </a>
+
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu">
+      <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </label>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="about.html">About</a>
+        <a href="doctors.html" class="active" aria-current="page">Our Doctors</a>
+        <a href="contact.html">Contact</a>
+        <a href="appointment.html" class="nav-cta">Book Appointment</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container page-hero-inner reveal">
+      <p class="eyebrow">Meet our team</p>
+      <h1>Our Dedicated Doctors</h1>
+      <p>Experienced, compassionate professionals committed to your well-being. Search by name or filter by department to find the right specialist for your care.</p>
+      <p class="breadcrumb"><a href="index.html">Home</a><span class="sep">/</span><span>Our Doctors</span></p>
+    </div>
+  </section>
+
+  <!-- Emergency Banner -->
+  <div class="emergency-banner">
+    <div class="container emergency-inner reveal">
+      <div class="emergency-left">
+        <span class="emergency-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12.81 19.79 19.79 0 0 1 1.08 4.16 2 2 0 0 1 3.06 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L7.09 10a16 16 0 0 0 6.91 6.91l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 17.92z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <p class="emergency-title">24/7 Emergency Services</p>
+          <p class="emergency-sub">Immediate medical attention when you need it most.</p>
+        </div>
+      </div>
+      <a class="emergency-phone" href="tel:+18005551234">
+        <span class="emergency-phone-label">Emergency Hotline</span>
+        <span class="emergency-phone-number">+1 (800) 555-1234</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Doctor Directory -->
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="eyebrow">Our specialists</p>
+        <h2>Find Your Doctor</h2>
+        <p class="section-lead">Browse our team, check experience and available days, then book an appointment with the specialist you trust.</p>
+      </div>
+
+      <div class="filter-bar reveal">
+        <div class="filter-group">
+          <label for="doctor-search">Search by Name</label>
+          <input type="search" id="doctor-search" placeholder="e.g. Dr. Sarah Mitchell" autocomplete="off">
+        </div>
+        <div class="filter-group">
+          <label for="doctor-department">Filter by Department</label>
+          <select id="doctor-department">
+            <option value="">All Departments</option>
+            <option value="Cardiology">Cardiology</option>
+            <option value="Pediatrics">Pediatrics</option>
+            <option value="Orthopedics">Orthopedics</option>
+            <option value="Neurology">Neurology</option>
+            <option value="General Medicine">General Medicine</option>
+            <option value="Emergency">Emergency Care</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-secondary" id="doctor-reset">Reset</button>
+        </div>
+      </div>
+
+      <p class="results-note" id="doctor-results-note" aria-live="polite">Showing 12 of 12 doctors.</p>
+
+      <div class="doctors-grid">
+        <article class="doctor-card reveal" data-name="Dr. Sarah Mitchell" data-role="Chief Cardiologist" data-department="Cardiology" style="--delay: 0.05s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=800&auto=format&fit=crop" alt="Dr. Sarah Mitchell, Chief Cardiologist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Sarah Mitchell</h3>
+            <p class="doctor-role">Chief Cardiologist</p>
+            <p class="doctor-bio">15+ years of experience in cardiovascular medicine and patient care.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Cardiology</p>
+              <p><strong>Experience:</strong> 15+ years</p>
+              <p><strong>Available Days:</strong> Mon, Wed, Fri</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. James Carter" data-role="Senior Neurologist" data-department="Neurology" style="--delay: 0.12s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?q=80&w=800&auto=format&fit=crop" alt="Dr. James Carter, Senior Neurologist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. James Carter</h3>
+            <p class="doctor-role">Senior Neurologist</p>
+            <p class="doctor-bio">Specialist in neurological disorders with a focus on compassionate treatment.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Neurology</p>
+              <p><strong>Experience:</strong> 18+ years</p>
+              <p><strong>Available Days:</strong> Tue, Thu, Sat</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Emily Chen" data-role="Head of Pediatrics" data-department="Pediatrics" style="--delay: 0.19s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1594824476967-48c8b964273f?q=80&w=800&auto=format&fit=crop" alt="Dr. Emily Chen, Head of Pediatrics" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Emily Chen</h3>
+            <p class="doctor-role">Head of Pediatrics</p>
+            <p class="doctor-bio">Dedicated to providing gentle, expert care for children of all ages.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Pediatrics</p>
+              <p><strong>Experience:</strong> 12+ years</p>
+              <p><strong>Available Days:</strong> Mon, Tue, Thu, Fri</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Michael Ross" data-role="Orthopedic Surgeon" data-department="Orthopedics" style="--delay: 0.26s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=800&auto=format&fit=crop" alt="Dr. Michael Ross, Orthopedic Surgeon" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Michael Ross</h3>
+            <p class="doctor-role">Orthopedic Surgeon</p>
+            <p class="doctor-bio">Expert in joint replacement and sports medicine with a patient-first approach.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Orthopedics</p>
+              <p><strong>Experience:</strong> 14+ years</p>
+              <p><strong>Available Days:</strong> Mon, Wed, Sat</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Hannah Patel" data-role="Interventional Cardiologist" data-department="Cardiology" style="--delay: 0.05s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1651008376811-b90baee60c1f?q=80&w=800&auto=format&fit=crop" alt="Dr. Hannah Patel, Interventional Cardiologist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Hannah Patel</h3>
+            <p class="doctor-role">Interventional Cardiologist</p>
+            <p class="doctor-bio">Focused on minimally invasive cardiac procedures and heart disease prevention.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Cardiology</p>
+              <p><strong>Experience:</strong> 10+ years</p>
+              <p><strong>Available Days:</strong> Tue, Thu, Sat</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Noah Bennett" data-role="Pediatric Specialist" data-department="Pediatrics" style="--delay: 0.12s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1622902046580-2b47f47f5471?q=80&w=800&auto=format&fit=crop" alt="Dr. Noah Bennett, Pediatric Specialist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Noah Bennett</h3>
+            <p class="doctor-role">Pediatric Specialist</p>
+            <p class="doctor-bio">Cares for infants and children with an emphasis on healthy development.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Pediatrics</p>
+              <p><strong>Experience:</strong> 9+ years</p>
+              <p><strong>Available Days:</strong> Wed, Fri, Sat</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. David Alvarez" data-role="Orthopedic Specialist" data-department="Orthopedics" style="--delay: 0.19s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1582750433449-648ed127bb54?q=80&w=800&auto=format&fit=crop" alt="Dr. David Alvarez, Orthopedic Specialist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. David Alvarez</h3>
+            <p class="doctor-role">Orthopedic Specialist</p>
+            <p class="doctor-bio">Specializes in spine care, fracture recovery, and mobility rehabilitation.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Orthopedics</p>
+              <p><strong>Experience:</strong> 11+ years</p>
+              <p><strong>Available Days:</strong> Tue, Thu, Fri</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Priya Nair" data-role="Neurologist" data-department="Neurology" style="--delay: 0.26s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1551601651-2a8555f1a136?q=80&w=800&auto=format&fit=crop" alt="Dr. Priya Nair, Neurologist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Priya Nair</h3>
+            <p class="doctor-role">Neurologist</p>
+            <p class="doctor-bio">Expert in headache disorders, epilepsy, and nerve and spine diagnostics.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Neurology</p>
+              <p><strong>Experience:</strong> 13+ years</p>
+              <p><strong>Available Days:</strong> Mon, Wed, Fri</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Olivia Brooks" data-role="Senior General Physician" data-department="General Medicine" style="--delay: 0.05s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1537368910025-700350fe46c7?q=80&w=800&auto=format&fit=crop" alt="Dr. Olivia Brooks, Senior General Physician" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Olivia Brooks</h3>
+            <p class="doctor-role">Senior General Physician</p>
+            <p class="doctor-bio">Provides primary and preventive care with a focus on long-term wellness.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> General Medicine</p>
+              <p><strong>Experience:</strong> 16+ years</p>
+              <p><strong>Available Days:</strong> Mon – Fri</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Daniel Kim" data-role="Family Medicine Specialist" data-department="General Medicine" style="--delay: 0.12s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1612531386530-97286d97c2d2?q=80&w=800&auto=format&fit=crop" alt="Dr. Daniel Kim, Family Medicine Specialist" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Daniel Kim</h3>
+            <p class="doctor-role">Family Medicine Specialist</p>
+            <p class="doctor-bio">Dedicated to treating the whole family, from routine checkups to chronic care.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> General Medicine</p>
+              <p><strong>Experience:</strong> 8+ years</p>
+              <p><strong>Available Days:</strong> Mon, Wed, Sat</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Robert Hayes" data-role="Emergency Medicine Lead" data-department="Emergency" style="--delay: 0.19s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1638202993928-7267aad84c31?q=80&w=800&auto=format&fit=crop" alt="Dr. Robert Hayes, Emergency Medicine Lead" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Robert Hayes</h3>
+            <p class="doctor-role">Emergency Medicine Lead</p>
+            <p class="doctor-bio">Leads acute care and trauma response with two decades of emergency experience.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Emergency Care</p>
+              <p><strong>Experience:</strong> 20+ years</p>
+              <p><strong>Available Days:</strong> 24/7 rotating shifts</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="doctor-card reveal" data-name="Dr. Amina Yusuf" data-role="Emergency Physician" data-department="Emergency" style="--delay: 0.26s">
+          <div class="doctor-photo">
+            <img src="https://images.unsplash.com/photo-1584982751601-97dcc096659c?q=80&w=800&auto=format&fit=crop" alt="Dr. Amina Yusuf, Emergency Physician" loading="lazy">
+          </div>
+          <div class="doctor-info">
+            <h3>Dr. Amina Yusuf</h3>
+            <p class="doctor-role">Emergency Physician</p>
+            <p class="doctor-bio">Specializes in urgent diagnostics, stabilization, and calming care under pressure.</p>
+            <div class="doctor-meta">
+              <p><strong>Specialization:</strong> Emergency Care</p>
+              <p><strong>Experience:</strong> 11+ years</p>
+              <p><strong>Available Days:</strong> 24/7 rotating shifts</p>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="no-results" id="no-doctor-results">
+        <p class="mb-0">No doctors match your search. Try another name or department, or click Reset.</p>
+      </div>
+
+      <div class="center-actions">
+        <a href="appointment.html" class="btn btn-primary">Book an Appointment</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-name">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span>Mercy General Hospital</span>
+        </div>
+        <p>Providing compassionate, high-quality healthcare to our community for over 35 years. Your health, our mission.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="about.html">About Us</a></li>
+          <li><a href="doctors.html">Our Doctors</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="appointment.html">Book Appointment</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Departments</h4>
+        <ul>
+          <li><a href="services.html#cardiology">Cardiology</a></li>
+          <li><a href="services.html#pediatrics">Pediatrics</a></li>
+          <li><a href="services.html#orthopedics">Orthopedics</a></li>
+          <li><a href="services.html#neurology">Neurology</a></li>
+          <li><a href="services.html#emergency">Emergency Care</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Contact</h4>
+        <ul class="footer-contact">
+          <li>1234 Wellness Avenue<br>Springfield, ST 12345</li>
+          <li><a href="tel:+18005551234">+1 (800) 555-1234</a></li>
+          <li><a href="mailto:care@mercygeneral.com">care@mercygeneral.com</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; 2026 Mercy General Hospital. All rights reserved.</p>
+      <p class="footer-note">This website is a demo template created for illustrative purposes.</p>
+    </div>
+  </footer>
+
+  <button id="back-to-top" class="back-to-top" aria-label="Back to top" title="Back to top">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <script src="script.js" defer></script>
+</body>
+</html>

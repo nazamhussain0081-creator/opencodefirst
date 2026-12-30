@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Explore Mercy General Hospital departments: Cardiology, Pediatrics, Orthopedics, Neurology, General Medicine and Emergency Care.">
+  <title>Our Services | Mercy General Hospital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Merriweather:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="Mercy General Hospital home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Mercy General</span>
+          <span class="brand-tagline">Hospital &amp; Medical Center</span>
+        </span>
+      </a>
+
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu">
+      <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </label>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="services.html" class="active" aria-current="page">Services</a>
+        <a href="about.html">About</a>
+        <a href="doctors.html">Our Doctors</a>
+        <a href="contact.html">Contact</a>
+        <a href="appointment.html" class="nav-cta">Book Appointment</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container page-hero-inner reveal">
+      <p class="eyebrow">Our departments</p>
+      <h1>Comprehensive Medical Services</h1>
+      <p>From preventive checkups to specialized treatment and round-the-clock emergency care, our departments work together to support every stage of your health.</p>
+      <p class="breadcrumb"><a href="index.html">Home</a><span class="sep">/</span><span>Services</span></p>
+    </div>
+  </section>
+
+  <!-- Emergency Banner -->
+  <div class="emergency-banner">
+    <div class="container emergency-inner reveal">
+      <div class="emergency-left">
+        <span class="emergency-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12.81 19.79 19.79 0 0 1 1.08 4.16 2 2 0 0 1 3.06 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L7.09 10a16 16 0 0 0 6.91 6.91l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 17.92z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <p class="emergency-title">24/7 Emergency Services</p>
+          <p class="emergency-sub">Immediate medical attention when you need it most.</p>
+        </div>
+      </div>
+      <a class="emergency-phone" href="tel:+18005551234">
+        <span class="emergency-phone-label">Emergency Hotline</span>
+        <span class="emergency-phone-number">+1 (800) 555-1234</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Departments in Detail -->
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-header reveal">
+        <p class="eyebrow">What we offer</p>
+        <h2>Our Medical Services</h2>
+        <p class="section-lead">Comprehensive healthcare services delivered by experienced specialists, all under one roof.</p>
+      </div>
+
+      <div class="service-detail-grid">
+        <!-- Cardiology -->
+        <article class="service-detail-card reveal" id="cardiology" style="--delay: 0.05s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 12h3l2-4 3 8 2-4h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div>
+              <h2>Cardiology</h2>
+              <p class="doctor-role mb-0">Heart &amp; Vascular Care</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Expert heart care including diagnostics, treatment, and rehabilitation for all cardiac conditions. Our cardiology team combines advanced imaging with personalized treatment plans to protect your heart health.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>ECG &amp; echocardiography</li>
+            <li>Stress testing &amp; Holter monitoring</li>
+            <li>Hypertension &amp; cholesterol management</li>
+            <li>Arrhythmia diagnosis &amp; treatment</li>
+            <li>Cardiac rehabilitation</li>
+            <li>Preventive heart health screenings</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Mon – Sat, 8:00 AM – 8:00 PM</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- Pediatrics -->
+        <article class="service-detail-card reveal" id="pediatrics" style="--delay: 0.12s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2>Pediatrics</h2>
+              <p class="doctor-role mb-0">Care for Children</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Gentle, specialized care for infants, children, and adolescents in a warm, family-friendly environment. We support your child's growth and well-being from newborn checkups through the teenage years.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>Well-child checkups &amp; growth tracking</li>
+            <li>Vaccinations &amp; immunizations</li>
+            <li>Newborn &amp; infant care</li>
+            <li>Childhood illness &amp; allergy care</li>
+            <li>Developmental &amp; nutritional guidance</li>
+            <li>Adolescent health services</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Mon – Sat, 8:00 AM – 7:00 PM</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- Orthopedics -->
+        <article class="service-detail-card reveal" id="orthopedics" style="--delay: 0.19s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2>Orthopedics</h2>
+              <p class="doctor-role mb-0">Bones, Joints &amp; Mobility</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Advanced treatment for bone, joint, and muscle conditions to help you move freely again. Our orthopedic specialists provide both surgical and non-surgical care for injuries and long-term joint concerns.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>Fracture &amp; trauma care</li>
+            <li>Joint replacement surgery</li>
+            <li>Sports injury evaluation &amp; rehab</li>
+            <li>Arthritis &amp; joint pain management</li>
+            <li>Spine &amp; back condition care</li>
+            <li>Physical therapy &amp; rehabilitation</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Mon – Fri, 8:00 AM – 6:00 PM | Sat, 9:00 AM – 2:00 PM</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- Neurology -->
+        <article class="service-detail-card reveal" id="neurology" style="--delay: 0.26s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z" stroke="currentColor" stroke-width="1.8"/><path d="M9 21h6M10 18v3m4-3v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2>Neurology</h2>
+              <p class="doctor-role mb-0">Brain &amp; Nervous System</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Comprehensive diagnosis and care for disorders of the brain, spine, and nervous system. We use precise diagnostics and compassionate, long-term management plans for neurological conditions.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>Headache &amp; migraine treatment</li>
+            <li>Seizure &amp; epilepsy management</li>
+            <li>Stroke evaluation &amp; follow-up care</li>
+            <li>Nerve &amp; spine disorder diagnostics</li>
+            <li>Movement disorder care</li>
+            <li>EEG &amp; neurological imaging</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Mon – Fri, 9:00 AM – 6:00 PM</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- General Medicine -->
+        <article class="service-detail-card reveal" id="general-medicine" style="--delay: 0.33s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 2v6h6M9 15h6M12 12v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2>General Medicine</h2>
+              <p class="doctor-role mb-0">Primary &amp; Preventive Care</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Primary care and preventive health services for everyday wellness and long-term health management. Your first point of contact for checkups, chronic conditions, and referrals to specialists.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>Annual health checkups &amp; screenings</li>
+            <li>Diabetes &amp; blood pressure management</li>
+            <li>Acute illness &amp; infections</li>
+            <li>Preventive health advice &amp; lifestyle plans</li>
+            <li>Routine lab tests &amp; health monitoring</li>
+            <li>Specialist referrals &amp; care coordination</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Mon – Sat, 8:00 AM – 8:00 PM</span>
+            </span>
+          </div>
+        </article>
+
+        <!-- Emergency Care -->
+        <article class="service-detail-card reveal" id="emergency" style="--delay: 0.4s">
+          <div class="service-detail-head">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 2v4M16 2v4M3 10h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <h2>Emergency Care</h2>
+              <p class="doctor-role mb-0">24/7 Urgent Response</p>
+            </div>
+          </div>
+          <p class="service-detail-desc">Round-the-clock emergency department staffed by skilled physicians ready to respond at any moment. Walk in anytime or call our emergency hotline for immediate guidance.</p>
+          <h3 class="form-title" style="font-size:1.05rem;margin-bottom:12px;">Treatments &amp; Services</h3>
+          <ul class="mini-list">
+            <li>24/7 emergency physician care</li>
+            <li>Trauma &amp; accident treatment</li>
+            <li>Heart attack &amp; stroke response</li>
+            <li>Urgent diagnostics &amp; imaging</li>
+            <li>Acute pain &amp; injury stabilization</li>
+            <li>Emergency observation &amp; critical care</li>
+          </ul>
+          <div class="service-meta">
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span><strong>Timing:</strong> Open 24 hours, 7 days a week</span>
+            </span>
+            <span class="service-meta-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12.81 19.79 19.79 0 0 1 1.08 4.16 2 2 0 0 1 3.06 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L7.09 10a16 16 0 0 0 6.91 6.91l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 17.92z" stroke="currentColor" stroke-width="1.8"/></svg>
+              <span><strong>Hotline:</strong> <a href="tel:+18005551234">+1 (800) 555-1234</a></span>
+            </span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section">
+    <div class="container">
+      <div class="soft-card reveal" style="text-align:center;padding:40px 30px;">
+        <p class="eyebrow">Ready to see a specialist?</p>
+        <h2 style="font-family:'Merriweather',Georgia,serif;color:var(--navy);margin-bottom:12px;">Book Your Visit Today</h2>
+        <p style="max-width:620px;margin:0 auto 22px;">Choose your department and preferred doctor, and our team will confirm your appointment promptly.</p>
+        <div class="center-actions" style="margin-top:0;">
+          <a href="appointment.html" class="btn btn-primary">Book an Appointment</a>
+          <a href="doctors.html" class="btn btn-secondary">Meet Our Doctors</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-name">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span>Mercy General Hospital</span>
+        </div>
+        <p>Providing compassionate, high-quality healthcare to our community for over 35 years. Your health, our mission.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="about.html">About Us</a></li>
+          <li><a href="doctors.html">Our Doctors</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="appointment.html">Book Appointment</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Departments</h4>
+        <ul>
+          <li><a href="services.html#cardiology">Cardiology</a></li>
+          <li><a href="services.html#pediatrics">Pediatrics</a></li>
+          <li><a href="services.html#orthopedics">Orthopedics</a></li>
+          <li><a href="services.html#neurology">Neurology</a></li>
+          <li><a href="services.html#emergency">Emergency Care</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Contact</h4>
+        <ul class="footer-contact">
+          <li>1234 Wellness Avenue<br>Springfield, ST 12345</li>
+          <li><a href="tel:+18005551234">+1 (800) 555-1234</a></li>
+          <li><a href="mailto:care@mercygeneral.com">care@mercygeneral.com</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; 2026 Mercy General Hospital. All rights reserved.</p>
+      <p class="footer-note">This website is a demo template created for illustrative purposes.</p>
+    </div>
+  </footer>
+
+  <button id="back-to-top" class="back-to-top" aria-label="Back to top" title="Back to top">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
