@@ -2,10 +2,15 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const crypto = require('crypto');
+const { promisify } = require('util');
 const { db } = require('./database');
 
+const scrypt = promisify(crypto.scrypt);
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
+const SESSION_COOKIE = 'mgh_session';
+const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 days in seconds
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=UTF-8',
@@ -22,14 +27,78 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2'
 };
 
-function sendJson(res, statusCode, payload) {
+function sendJson(res, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=UTF-8',
     'Content-Length': Buffer.byteLength(body),
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    ...extraHeaders
   });
   res.end(body);
+}
+
+function parseCookies(req) {
+  const cookies = {};
+  const header = req.headers.cookie || '';
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      cookies[key] = decodeURIComponent(value);
+    } catch {
+      cookies[key] = value;
+    }
+  }
+  return cookies;
+}
+
+function sessionCookie(token, maxAge) {
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = await scrypt(password, salt, 64);
+  return `scrypt$${salt}$${derived.toString('hex')}`;
+}
+
+async function verifyPassword(password, storedHash) {
+  const parts = String(storedHash || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const expected = Buffer.from(parts[2], 'hex');
+  if (!expected.length) return false;
+  const derived = await scrypt(password, parts[1], expected.length);
+  return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
+}
+
+function createSession(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString();
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+  return sessionCookie(token, SESSION_MAX_AGE);
+}
+
+function getCurrentUser(req) {
+  const token = parseCookies(req)[SESSION_COOKIE];
+  if (!token) return null;
+
+  const row = db.prepare(`
+    SELECT u.id, u.name, u.phone, u.email, u.role, s.expires_at
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token = ?
+  `).get(token);
+
+  if (!row) return null;
+  if (row.expires_at <= new Date().toISOString()) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    return null;
+  }
+  return { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role };
 }
 
 function safeFilePath(requestPath) {
@@ -157,6 +226,86 @@ async function handleAppointment(req, res) {
   }
 }
 
+async function handleSignup(req, res) {
+  try {
+    const body = await parseBody(req);
+    const name = String(body.name || '').trim();
+    const phone = String(body.phone || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+    const confirmPassword = String(body.confirmPassword || '');
+
+    const errors = [];
+    if (name.length < 2) errors.push('Please enter your full name (at least 2 characters).');
+    if (!/^[+\d\s().-]{7,}$/.test(phone)) errors.push('Please enter a valid phone number.');
+    if (!isValidEmail(email)) errors.push('Please enter a valid email address.');
+    if (password.length < 8) errors.push('Password must be at least 8 characters long.');
+    if (password !== confirmPassword) errors.push('Passwords do not match.');
+
+    if (errors.length) return sendJson(res, 400, { ok: false, errors });
+
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    if (existing) {
+      return sendJson(res, 409, { ok: false, errors: ['This email is already registered'] });
+    }
+
+    const passwordHash = await hashPassword(password);
+    const result = db.prepare(`
+      INSERT INTO users (name, phone, email, password, role)
+      VALUES (?, ?, ?, ?, 'patient')
+    `).run(name, phone, email, passwordHash);
+
+    const userId = Number(result.lastInsertRowid);
+    const user = { id: userId, name, phone, email, role: 'patient' };
+    return sendJson(res, 201, {
+      ok: true,
+      message: `Welcome, ${name}! Your account has been created.`,
+      user
+    }, { 'Set-Cookie': createSession(userId) });
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE')) {
+      return sendJson(res, 409, { ok: false, errors: ['This email is already registered'] });
+    }
+    const status = err.message === 'Payload too large' ? 413 : 400;
+    return sendJson(res, status, { ok: false, errors: [err.message || 'Bad request'] });
+  }
+}
+
+async function handleLogin(req, res) {
+  try {
+    const body = await parseBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+
+    if (!isValidEmail(email) || !password) {
+      return sendJson(res, 400, { ok: false, errors: ['Wrong email or password'] });
+    }
+
+    const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (!row || !(await verifyPassword(password, row.password))) {
+      return sendJson(res, 401, { ok: false, errors: ['Wrong email or password'] });
+    }
+
+    const user = { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role };
+    return sendJson(res, 200, {
+      ok: true,
+      message: `Welcome back, ${user.name}!`,
+      user
+    }, { 'Set-Cookie': createSession(row.id) });
+  } catch (err) {
+    const status = err.message === 'Payload too large' ? 413 : 400;
+    return sendJson(res, status, { ok: false, errors: [err.message || 'Bad request'] });
+  }
+}
+
+function handleLogout(req, res) {
+  const token = parseCookies(req)[SESSION_COOKIE];
+  if (token) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  }
+  return sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
+}
+
 function getDoctor(req, res, idText) {
   const id = Number(idText);
   if (!/^\d+$/.test(idText) || !Number.isInteger(id) || id < 1) {
@@ -177,6 +326,23 @@ const server = http.createServer(async (req, res) => {
   // Basic API endpoint for the appointment form.
   if (req.method === 'POST' && pathname === '/api/appointments') {
     return handleAppointment(req, res);
+  }
+
+  // Account endpoints (Phase 2).
+  if (req.method === 'POST' && pathname === '/api/signup') {
+    return handleSignup(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/login') {
+    return handleLogin(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/logout') {
+    return handleLogout(req, res);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/me') {
+    return sendJson(res, 200, { user: getCurrentUser(req) });
   }
 
   // Database-backed read endpoints.

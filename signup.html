@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Create a patient account at Mercy General Hospital to manage your appointments and visits.">
+  <title>Sign Up | Mercy General Hospital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Merriweather:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="Mercy General Hospital home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Mercy General</span>
+          <span class="brand-tagline">Hospital &amp; Medical Center</span>
+        </span>
+      </a>
+
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu">
+      <label for="nav-toggle" class="nav-toggle-label" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </label>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="about.html">About</a>
+        <a href="doctors.html">Our Doctors</a>
+        <a href="contact.html">Contact</a>
+        <a href="appointment.html" class="nav-cta">Book Appointment</a>
+        <div class="auth-nav" data-auth-nav>
+          <a href="login.html" class="auth-link" data-guest-only>Login</a>
+          <a href="signup.html" class="btn btn-primary nav-auth-btn active" data-guest-only>Sign Up</a>
+          <span class="nav-user-name" data-user-name></span>
+          <button type="button" class="btn btn-secondary nav-auth-btn" data-logout-btn>Logout</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Page Hero -->
+  <section class="page-hero">
+    <div class="container page-hero-inner reveal">
+      <p class="eyebrow">Patient account</p>
+      <h1>Create Your Account</h1>
+      <p>Sign up to keep your details handy when booking appointments at Mercy General Hospital.</p>
+      <p class="breadcrumb"><a href="index.html">Home</a><span class="sep">/</span><span>Sign Up</span></p>
+    </div>
+  </section>
+
+  <!-- Emergency Banner -->
+  <div class="emergency-banner">
+    <div class="container emergency-inner reveal">
+      <div class="emergency-left">
+        <span class="emergency-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12.81 19.79 19.79 0 0 1 1.08 4.16 2 2 0 0 1 3.06 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L7.09 10a16 16 0 0 0 6.91 6.91l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 17.92z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <div>
+          <p class="emergency-title">24/7 Emergency Services</p>
+          <p class="emergency-sub">Immediate medical attention when you need it most.</p>
+        </div>
+      </div>
+      <a class="emergency-phone" href="tel:+18005551234">
+        <span class="emergency-phone-label">Emergency Hotline</span>
+        <span class="emergency-phone-number">+1 (800) 555-1234</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Sign Up Form -->
+  <section class="section section-alt">
+    <div class="container auth-layout">
+      <div class="contact-form-wrap auth-form-card reveal">
+        <form class="appointment-form" id="signup-form" action="#" method="post" novalidate>
+          <h3 class="form-title">Sign Up</h3>
+
+          <div class="form-group">
+            <label for="signup-name">Full Name *</label>
+            <input type="text" id="signup-name" name="name" placeholder="John Doe" autocomplete="name" required>
+            <span class="field-error" data-error-for="signup-name"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-phone">Phone Number *</label>
+            <input type="tel" id="signup-phone" name="phone" placeholder="+1 (555) 000-0000" autocomplete="tel" required>
+            <span class="field-error" data-error-for="signup-phone"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-email">Email Address *</label>
+            <input type="email" id="signup-email" name="email" placeholder="you@example.com" autocomplete="email" required>
+            <span class="field-error" data-error-for="signup-email"></span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="signup-password">Password *</label>
+              <input type="password" id="signup-password" name="password" placeholder="At least 8 characters" autocomplete="new-password" required>
+              <span class="field-error" data-error-for="signup-password"></span>
+            </div>
+            <div class="form-group">
+              <label for="signup-confirm">Confirm Password *</label>
+              <input type="password" id="signup-confirm" name="confirmPassword" placeholder="Repeat your password" autocomplete="new-password" required>
+              <span class="field-error" data-error-for="signup-confirm"></span>
+            </div>
+          </div>
+
+          <div id="signup-status" class="form-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="signup-submit-btn">
+            <span class="btn-text">Create Account</span>
+          </button>
+          <p class="auth-switch">Already have an account? <a href="login.html">Login</a></p>
+          <p class="form-note">* Required fields. New accounts are created as patient accounts.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-name">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span>Mercy General Hospital</span>
+        </div>
+        <p>Providing compassionate, high-quality healthcare to our community for over 35 years. Your health, our mission.</p>
+      </div>
+
+      <div class="footer-col">
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="about.html">About Us</a></li>
+          <li><a href="doctors.html">Our Doctors</a></li>
+          <li><a href="contact.html">Contact Us</a></li>
+          <li><a href="appointment.html">Book Appointment</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Departments</h4>
+        <ul>
+          <li><a href="services.html#cardiology">Cardiology</a></li>
+          <li><a href="services.html#pediatrics">Pediatrics</a></li>
+          <li><a href="services.html#orthopedics">Orthopedics</a></li>
+          <li><a href="services.html#neurology">Neurology</a></li>
+          <li><a href="services.html#emergency">Emergency Care</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Contact</h4>
+        <ul class="footer-contact">
+          <li>1234 Wellness Avenue<br>Springfield, ST 12345</li>
+          <li><a href="tel:+18005551234">+1 (800) 555-1234</a></li>
+          <li><a href="mailto:care@mercygeneral.com">care@mercygeneral.com</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; 2026 Mercy General Hospital. All rights reserved.</p>
+      <p class="footer-note">This website is a demo template created for illustrative purposes.</p>
+    </div>
+  </footer>
+
+  <button id="back-to-top" class="back-to-top" aria-label="Back to top" title="Back to top">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <script src="script.js" defer></script>
+  <script src="auth.js" defer></script>
+</body>
+</html>

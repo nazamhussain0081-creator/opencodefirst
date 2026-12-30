@@ -516,9 +516,73 @@
     dateInput.min = local;
   }
 
+  // ---------- Account navbar state & welcome message ----------
+  function showWelcomeIfRequested(user) {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('welcome') !== '1') return;
+    const hero = qs('.hero-content');
+    if (!hero) return;
+
+    // Remove the flag from the URL so refreshing does not repeat the message.
+    params.delete('welcome');
+    const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+    try {
+      history.replaceState(null, '', clean);
+    } catch (e) {
+      // Ignore history restrictions on non-http pages.
+    }
+
+    const banner = document.createElement('div');
+    banner.className = 'auth-welcome';
+    banner.setAttribute('role', 'status');
+
+    const text = document.createElement('p');
+    text.textContent = 'Welcome, ' + user.name + '! You are now signed in.';
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'auth-welcome-close';
+    close.setAttribute('aria-label', 'Dismiss welcome message');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', () => banner.remove());
+
+    banner.append(text, close);
+    hero.prepend(banner);
+  }
+
+  async function initAuthNav() {
+    const nameEl = qs('[data-user-name]');
+    const logoutBtn = qs('[data-logout-btn]');
+    if (!nameEl && !logoutBtn) return;
+
+    try {
+      const res = await fetch('/api/me', { credentials: 'same-origin' });
+      const data = await res.json();
+      const user = data && data.user;
+      if (user) {
+        document.body.classList.add('is-logged-in');
+        if (nameEl) nameEl.textContent = user.name;
+        showWelcomeIfRequested(user);
+      }
+    } catch (e) {
+      // Opened as a static file with no server: keep the guest navigation.
+    }
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        try {
+          await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+        } finally {
+          window.location.reload();
+        }
+      });
+    }
+  }
+
   // ---------- Init ----------
   function init() {
     document.documentElement.classList.add('js');
+    initAuthNav();
     initHeader();
     initMobileNav();
     initSmoothScroll();
