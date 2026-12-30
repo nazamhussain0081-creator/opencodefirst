@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const { db } = require('./database');
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
@@ -156,6 +157,19 @@ async function handleAppointment(req, res) {
   }
 }
 
+function getDoctor(req, res, idText) {
+  const id = Number(idText);
+  if (!/^\d+$/.test(idText) || !Number.isInteger(id) || id < 1) {
+    return sendJson(res, 400, { error: 'Invalid doctor id' });
+  }
+
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id);
+  if (!doctor) {
+    return sendJson(res, 404, { error: 'Doctor not found' });
+  }
+  return sendJson(res, 200, doctor);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
@@ -165,9 +179,29 @@ const server = http.createServer(async (req, res) => {
     return handleAppointment(req, res);
   }
 
+  // Database-backed read endpoints.
+  if (req.method === 'GET' && pathname === '/api/doctors') {
+    return sendJson(res, 200, db.prepare('SELECT * FROM doctors ORDER BY id').all());
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/doctors/')) {
+    return getDoctor(req, res, pathname.slice('/api/doctors/'.length));
+  }
+
+  if (req.method === 'GET' && pathname === '/api/appointments') {
+    return sendJson(res, 200, db.prepare('SELECT * FROM appointments ORDER BY id').all());
+  }
+
   // Health check endpoint.
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, status: 'healthy', time: new Date().toISOString() });
+  }
+
+  // Never expose the SQLite database file as a static asset.
+  if (pathname === '/hospital.db') {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=UTF-8' });
+    res.end('Forbidden');
+    return;
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
