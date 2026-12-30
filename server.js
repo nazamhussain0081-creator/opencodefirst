@@ -182,7 +182,122 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
 
-async function handleAppointment(req, res) {
+const TIME_SLOTS = (() => {
+  const slots = [];
+  for (let minutes = 9 * 60; minutes <= 17 * 60; minutes += 30) {
+    const hour24 = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    slots.push(`${hour12}:${String(mins).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`);
+  }
+  return slots;
+})();
+
+function localDateString(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function validateBookingDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Please choose a valid date.';
+  const [year, month, day] = date.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return 'Please choose a valid date.';
+  }
+  if (date < localDateString()) return 'Please choose today or a future date.';
+  if (parsed.getUTCDay() === 0) return 'Sunday booking is not available. Please choose another day.';
+  return null;
+}
+
+function handleAvailability(req, res, url) {
+  const doctorId = Number(url.searchParams.get('doctor_id'));
+  const date = String(url.searchParams.get('date') || '').trim();
+  if (!Number.isInteger(doctorId) || doctorId < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return sendJson(res, 400, { error: 'Provide doctor_id and date' });
+  }
+
+  const doctor = db.prepare('SELECT id FROM doctors WHERE id = ?').get(doctorId);
+  if (!doctor) return sendJson(res, 404, { error: 'Doctor not found' });
+
+  const booked = db.prepare(`
+    SELECT time FROM appointments
+    WHERE doctor_id = ? AND date = ? AND status != 'cancelled'
+  `).all(doctorId, date).map((row) => row.time);
+
+  return sendJson(res, 200, { slots: TIME_SLOTS, booked });
+}
+
+async function handleBookAppointment(req, res) {
+  try {
+    const user = getCurrentUser(req);
+    if (!user) {
+      return sendJson(res, 401, { ok: false, errors: ['Please login first to book an appointment'] });
+    }
+    if (user.role !== 'patient') {
+      return sendJson(res, 403, { ok: false, errors: ['Only patients can book appointments'] });
+    }
+
+    const body = await parseBody(req);
+    const doctorId = Number(body.doctor_id);
+    const date = String(body.date || '').trim();
+    const time = String(body.time || '').trim();
+
+    const errors = [];
+    if (!Number.isInteger(doctorId) || doctorId < 1) errors.push('Please select a doctor.');
+    const dateError = validateBookingDate(date);
+    if (dateError) errors.push(dateError);
+    if (!TIME_SLOTS.includes(time)) errors.push('Please select a valid time slot.');
+    if (errors.length) return sendJson(res, 400, { ok: false, errors });
+
+    const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(doctorId);
+    if (!doctor) return sendJson(res, 400, { ok: false, errors: ['Selected doctor was not found'] });
+
+    const conflict = db.prepare(`
+      SELECT id FROM appointments
+      WHERE doctor_id = ? AND date = ? AND time = ? AND status != 'cancelled'
+    `).get(doctorId, date, time);
+    if (conflict) {
+      return sendJson(res, 409, { ok: false, errors: ['This time is already booked, choose another time'] });
+    }
+
+    const result = db.prepare(`
+      INSERT INTO appointments (patient_id, doctor_id, date, time, status)
+      VALUES (?, ?, ?, ?, 'pending')
+    `).run(user.id, doctorId, date, time);
+
+    const id = Number(result.lastInsertRowid);
+    const reference = `APT-${100 + id}`;
+    return sendJson(res, 201, {
+      ok: true,
+      appointmentId: reference,
+      message: `Appointment booked! Reference: ${reference} | Doctor: ${doctor.name} | Date: ${date} | Time: ${time} | Status: pending`,
+      appointment: {
+        id,
+        reference,
+        patient_id: user.id,
+        doctor_id: doctorId,
+        doctor: doctor.name,
+        date,
+        time,
+        status: 'pending'
+      }
+    });
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE')) {
+      return sendJson(res, 409, { ok: false, errors: ['This time is already booked, choose another time'] });
+    }
+    const status = err.message === 'Payload too large' ? 413 : 400;
+    return sendJson(res, status, { ok: false, errors: [err.message || 'Bad request'] });
+  }
+}
+
+// Legacy simple request form on index.html (kept so existing content still works).
+async function handleAppointmentRequest(req, res) {
   try {
     const body = await parseBody(req);
     const name = String(body.name || '').trim();
@@ -323,9 +438,17 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
 
-  // Basic API endpoint for the appointment form.
+  // Real appointment booking (Phase 3) and legacy request form endpoint.
   if (req.method === 'POST' && pathname === '/api/appointments') {
-    return handleAppointment(req, res);
+    return handleBookAppointment(req, res);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/appointment-requests') {
+    return handleAppointmentRequest(req, res);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/availability') {
+    return handleAvailability(req, res, url);
   }
 
   // Account endpoints (Phase 2).

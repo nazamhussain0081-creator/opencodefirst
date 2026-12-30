@@ -46,6 +46,10 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     expires_at TEXT NOT NULL
   );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_slot
+    ON appointments (doctor_id, date, time)
+    WHERE status != 'cancelled';
 `);
 
 // Starting doctors from doctors.html, with timings from services.html.

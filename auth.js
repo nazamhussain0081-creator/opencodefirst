@@ -154,7 +154,21 @@
     });
   }
 
+  function showLoginNotice() {
+    const params = new URLSearchParams(window.location.search);
+    const message = params.get('message');
+    if (!message) return;
+    setStatus(qs('#login-status'), message, 'info');
+    params.delete('message');
+    try {
+      history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash);
+    } catch (e) {
+      // Ignore history restrictions on non-http pages.
+    }
+  }
+
   function init() {
+    showLoginNotice();
     initSignupForm();
     initLoginForm();
   }

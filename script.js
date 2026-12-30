@@ -224,57 +224,168 @@
     });
   };
 
-  // ---------- Doctor dropdown by department ----------
-  const DOCTORS_BY_DEPARTMENT = {
-    'Cardiology': [
-      { name: 'Dr. Sarah Mitchell', role: 'Chief Cardiologist' },
-      { name: 'Dr. Hannah Patel', role: 'Interventional Cardiologist' }
-    ],
-    'Pediatrics': [
-      { name: 'Dr. Emily Chen', role: 'Head of Pediatrics' },
-      { name: 'Dr. Noah Bennett', role: 'Pediatric Specialist' }
-    ],
-    'Orthopedics': [
-      { name: 'Dr. Michael Ross', role: 'Orthopedic Surgeon' },
-      { name: 'Dr. David Alvarez', role: 'Orthopedic Specialist' }
-    ],
-    'Neurology': [
-      { name: 'Dr. James Carter', role: 'Senior Neurologist' },
-      { name: 'Dr. Priya Nair', role: 'Neurologist' }
-    ],
-    'General Medicine': [
-      { name: 'Dr. Olivia Brooks', role: 'Senior General Physician' },
-      { name: 'Dr. Daniel Kim', role: 'Family Medicine Specialist' }
-    ],
-    'Emergency': [
-      { name: 'Dr. Robert Hayes', role: 'Emergency Medicine Lead' },
-      { name: 'Dr. Amina Yusuf', role: 'Emergency Physician' }
-    ]
-  };
+  // ---------- Booking helpers ----------
+  const BOOKING_TIME_SLOTS = (() => {
+    const slots = [];
+    for (let minutes = 9 * 60; minutes <= 17 * 60; minutes += 30) {
+      const hour24 = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+      slots.push(`${hour12}:${String(mins).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`);
+    }
+    return slots;
+  })();
 
+  const DEPARTMENT_SPECIALIZATIONS = { 'Emergency': 'Emergency Care' };
+
+  function localDateString(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function validateBookingDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Please choose a valid date.';
+    const [year, month, day] = date.split('-').map(Number);
+    const parsed = new Date(year, month - 1, day);
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) {
+      return 'Please choose a valid date.';
+    }
+    if (date < localDateString()) return 'Please choose today or a future date.';
+    if (parsed.getDay() === 0) return 'Sunday booking is not available. Please choose another day.';
+    return null;
+  }
+
+  function readServerError(res, text) {
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { errors: [text] };
+    }
+    if (Array.isArray(data.errors) && data.errors.length) return { data, message: data.errors.join(' ') };
+    return { data, message: data.error || text || `Server returned status ${res.status}` };
+  }
+
+  // ---------- Booking login guard ----------
+  async function initBookingGuard() {
+    const form = qs('#appointment-form');
+    if (!form || !qs('#doctor', form)) return; // Only the real booking page needs this.
+
+    try {
+      const res = await fetch('/api/me', { credentials: 'same-origin' });
+      const data = await res.json();
+      const user = data && data.user;
+
+      if (!user || user.role !== 'patient') {
+        window.location.href = 'login.html?message=' + encodeURIComponent('Please login first to book an appointment');
+        return;
+      }
+
+      ['name', 'phone', 'email'].forEach((id) => {
+        const input = qs('#' + id, form);
+        if (input && user[id]) input.value = user[id];
+      });
+    } catch (err) {
+      setStatus(qs('#form-status', form), err.message || 'Unable to reach the server.', 'error');
+    }
+  }
+
+  // ---------- Doctor dropdown from /api/doctors & time slots ----------
   function initDoctorDropdown() {
-    const department = qs('#department');
-    const doctor = qs('#doctor');
+    const form = qs('#appointment-form');
+    const department = qs('#department', form);
+    const doctor = qs('#doctor', form);
+    const time = qs('#time', form);
+    const date = qs('#date', form);
     if (!department || !doctor) return;
 
-    const populate = () => {
-      const list = DOCTORS_BY_DEPARTMENT[department.value] || [];
+    let doctors = [];
+    let availabilitySeq = 0;
+
+    const renderTimeSlots = (booked = []) => {
+      if (!time) return;
+      const previous = time.value;
+      time.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Select a time slot';
+      time.appendChild(placeholder);
+      BOOKING_TIME_SLOTS.forEach((slot) => {
+        const opt = document.createElement('option');
+        const isBooked = booked.includes(slot);
+        opt.value = slot;
+        opt.disabled = isBooked;
+        opt.textContent = isBooked ? slot + ' (Booked)' : slot;
+        time.appendChild(opt);
+      });
+      if (!booked.includes(previous)) time.value = previous;
+    };
+
+    const refreshAvailability = async () => {
+      if (!time) return;
+      const doctorId = doctor.value;
+      const dateValue = date ? date.value.trim() : '';
+      const seq = ++availabilitySeq;
+      if (!doctorId || !dateValue || validateBookingDate(dateValue)) {
+        renderTimeSlots([]);
+        return;
+      }
+      try {
+        const res = await fetch(
+          '/api/availability?doctor_id=' + encodeURIComponent(doctorId) + '&date=' + encodeURIComponent(dateValue),
+          { credentials: 'same-origin' }
+        );
+        const data = await res.json();
+        if (seq !== availabilitySeq) return;
+        renderTimeSlots(res.ok && Array.isArray(data.booked) ? data.booked : []);
+      } catch {
+        if (seq === availabilitySeq) renderTimeSlots([]);
+      }
+    };
+
+    const populateDoctors = () => {
+      const specialization = DEPARTMENT_SPECIALIZATIONS[department.value] || department.value;
+      const list = doctors.filter((d) => d.specialization === specialization);
+      const previous = doctor.value;
       doctor.innerHTML = '';
       const placeholder = document.createElement('option');
       placeholder.value = '';
-      placeholder.textContent = list.length ? 'Select a doctor (optional)' : 'Select a department first';
+      placeholder.textContent = list.length ? 'Select a doctor' : (department.value ? 'No doctors available' : 'Select a department first');
       doctor.appendChild(placeholder);
       list.forEach((d) => {
         const opt = document.createElement('option');
-        opt.value = d.name;
-        opt.textContent = d.name + ' — ' + d.role;
+        opt.value = String(d.id);
+        opt.textContent = d.name + ' — ' + d.experience;
         doctor.appendChild(opt);
       });
       doctor.disabled = !list.length;
+      doctor.value = list.some((d) => String(d.id) === previous) ? previous : '';
     };
 
-    department.addEventListener('change', populate);
-    populate();
+    const loadDoctors = async () => {
+      renderTimeSlots([]);
+      try {
+        const res = await fetch('/api/doctors', { credentials: 'same-origin' });
+        const data = await res.json();
+        doctors = Array.isArray(data) ? data : [];
+      } catch {
+        doctors = [];
+      }
+      populateDoctors();
+      refreshAvailability();
+    };
+
+    department.addEventListener('change', () => { populateDoctors(); refreshAvailability(); });
+    doctor.addEventListener('change', refreshAvailability);
+    if (date) {
+      date.addEventListener('change', refreshAvailability);
+      date.addEventListener('input', refreshAvailability);
+    }
+    loadDoctors();
+
+    // Expose the refresh function for the form after a booking is made.
+    form._refreshBookingSlots = refreshAvailability;
+    form._resetBookingSelectors = () => { populateDoctors(); renderTimeSlots([]); };
   }
 
   // ---------- Appointment form ----------
@@ -282,6 +393,7 @@
     const form = qs('#appointment-form');
     if (!form) return;
 
+    const isBookingForm = Boolean(qs('#doctor', form) && qs('#time', form));
     const statusEl = qs('#form-status');
     const submitBtn = qs('#submit-btn');
     const btnText = submitBtn ? qs('.btn-text', submitBtn) : null;
@@ -314,17 +426,21 @@
       if (phone.length < 7 || !/^[+\d\s().-]{7,}$/.test(phone)) errors.phone = 'Please enter a valid phone number.';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Please enter a valid email address.';
       if (qs('#department', form) && !department) errors.department = 'Please select a department.';
+
       if (qs('#date', form)) {
-        if (!date) {
-          errors.date = 'Please choose a preferred date.';
-        } else {
-          const today = new Date();
-          const pad = (n) => String(n).padStart(2, '0');
-          const localToday = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
-          if (date < localToday) errors.date = 'Please choose today or a future date.';
+        if (!date) errors.date = 'Please choose a preferred date.';
+        else if (isBookingForm) {
+          const dateError = validateBookingDate(date);
+          if (dateError) errors.date = dateError;
+        } else if (date < localDateString()) {
+          errors.date = 'Please choose today or a future date.';
         }
       }
-      if (qs('#time', form) && !time) errors.time = 'Please select a time slot.';
+
+      if (isBookingForm) {
+        if (!doctor) errors.doctor = 'Please select a doctor.';
+        if (!time) errors.time = 'Please select a time slot.';
+      }
 
       const errorKeys = Object.keys(errors);
       errorKeys.forEach((key) => setFieldError(form, key, errors[key]));
@@ -335,43 +451,43 @@
         return;
       }
 
-      const payload = { name, phone, email, department, date, message };
-      if (doctor) payload.doctor = doctor;
-      if (time) payload.time = time;
+      const endpoint = isBookingForm ? '/api/appointments' : '/api/appointment-requests';
+      const payload = isBookingForm
+        ? { doctor_id: Number(doctor), date, time }
+        : { name, phone, email, department, date, message };
 
       setLoading(true);
 
       try {
-        const res = await fetch('/api/appointments', {
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify(payload)
         });
 
-        const data = await res.json().catch(() => ({}));
+        const text = await res.text();
+        const { data, message: errorMessage } = readServerError(res, text);
 
         if (!res.ok || !data.ok) {
-          const msg = (data && data.errors && data.errors.join(' ')) || 'Something went wrong. Please try again.';
-          setStatus(statusEl, msg, 'error');
+          if (res.status === 401 && errorMessage === 'Please login first to book an appointment') {
+            window.location.href = 'login.html?message=' + encodeURIComponent(errorMessage);
+            return;
+          }
+          setStatus(statusEl, errorMessage, 'error');
+          if (isBookingForm && form._refreshBookingSlots) form._refreshBookingSlots();
           return;
         }
 
-        const ref = data.appointmentId ? ' Booking reference: ' + data.appointmentId + '.' : '';
-        setStatus(statusEl, (data.message || 'Appointment request received. We will contact you soon.') + ref, 'success');
+        setStatus(statusEl, data.message, 'success');
         form.reset();
         clearFieldErrors(form);
-        if (qs('#doctor', form)) {
-          const event = new Event('change');
-          qs('#department', form).dispatchEvent(event);
+        if (isBookingForm) {
+          if (form._resetBookingSelectors) form._resetBookingSelectors();
+          if (form._refreshBookingSlots) form._refreshBookingSlots();
         }
       } catch (err) {
-        // When opened as a static file (no Node server), fall back to a friendly demo message.
-        const isFile = window.location.protocol === 'file:';
-        if (isFile) {
-          setStatus(statusEl, 'Demo mode: your request was not sent because no server is running. Start the Node.js server (npm start) to enable form submission.', 'info');
-        } else {
-          setStatus(statusEl, 'Unable to submit right now. Please call us at +1 (800) 555-1234.', 'error');
-        }
+        setStatus(statusEl, err.message || 'Unable to reach the server.', 'error');
       } finally {
         setLoading(false);
       }
@@ -588,6 +704,7 @@
     initSmoothScroll();
     initReveal();
     initCounters();
+    initBookingGuard();
     initDoctorDropdown();
     initAppointmentForm();
     initContactForm();
