@@ -677,6 +677,7 @@
       const user = data && data.user;
       if (user) {
         document.body.classList.add('is-logged-in');
+        if (user.role === 'admin') document.body.classList.add('is-admin');
         if (nameEl) nameEl.textContent = user.name;
         showWelcomeIfRequested(user);
       }

@@ -52,6 +52,14 @@ db.exec(`
     WHERE status != 'cancelled';
 `);
 
+// Safe migration: add role column for older databases that don't have it yet.
+const userColumns = db.prepare("PRAGMA table_info(users)").all();
+const hasRoleColumn = userColumns.some((col) => col.name === 'role');
+if (!hasRoleColumn) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'patient'");
+  console.log('[Database] Added missing users.role column (default: patient)');
+}
+
 // Starting doctors from doctors.html, with timings from services.html.
 const SEED_DOCTORS = [
   { name: 'Dr. Sarah Mitchell', specialization: 'Cardiology', experience: '15+ years', available_days: 'Mon, Wed, Fri', available_time: '8:00 AM - 8:00 PM' },

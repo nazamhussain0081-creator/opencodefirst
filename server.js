@@ -75,6 +75,27 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
 }
 
+// Ensure a default admin account exists (idempotent, safe on every startup).
+(async () => {
+  try {
+    const adminEmail = 'admin@mercy.com';
+    const existing = db.prepare('SELECT id, role FROM users WHERE email = ?').get(adminEmail);
+    if (!existing) {
+      const passwordHash = await hashPassword('Admin123');
+      db.prepare(`
+        INSERT INTO users (name, phone, email, password, role)
+        VALUES (?, ?, ?, ?, 'admin')
+      `).run('System Admin', '0000000000', adminEmail, passwordHash);
+      console.log('[Auth] Created default admin account:', adminEmail);
+    } else if (existing.role !== 'admin') {
+      db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(existing.id);
+      console.log('[Auth] Ensured admin role for:', adminEmail);
+    }
+  } catch (err) {
+    console.error('[Auth] Admin seed failed:', err.message);
+  }
+})();
+
 function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString();
@@ -508,6 +529,57 @@ const server = http.createServer(async (req, res) => {
     }
     db.prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?").run(id);
     return sendJson(res, 200, { ok: true, message: 'Appointment cancelled' });
+  }
+
+  // Admin-only endpoints.
+  if (req.method === 'GET' && (pathname === '/api/admin/appointments' || pathname === '/api/admin/appointments/')) {
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
+    if (user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Admin access required' });
+    const rows = db.prepare(`
+      SELECT a.id, a.date, a.time, a.status, a.created_at,
+             u.name AS patient_name, u.phone AS patient_phone, u.email AS patient_email,
+             d.name AS doctor_name, d.specialization AS department
+      FROM appointments a
+      LEFT JOIN users u ON u.id = a.patient_id
+      JOIN doctors d ON d.id = a.doctor_id
+      ORDER BY a.created_at DESC, a.id DESC
+    `).all();
+    return sendJson(res, 200, { ok: true, appointments: rows });
+  }
+
+  if ((req.method === 'PATCH' || req.method === 'POST') && pathname.startsWith('/api/admin/appointments/') && (pathname.endsWith('/status') || pathname.endsWith('/status/'))) {
+    const parts = pathname.split('/').filter(Boolean); // [api,admin,appointments,:id,status]
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
+    if (user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Admin access required' });
+
+    const id = Number(parts[3]);
+    if (parts.length !== 5 || !Number.isInteger(id) || id < 1) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid appointment id' });
+    }
+
+    let body;
+    try {
+      body = await parseBody(req);
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+
+    const nextStatus = String(body.status || '').trim().toLowerCase();
+    if (!['confirmed', 'cancelled'].includes(nextStatus)) {
+      return sendJson(res, 400, { ok: false, error: 'Status must be confirmed or cancelled' });
+    }
+
+    const appt = db.prepare('SELECT id, status FROM appointments WHERE id = ?').get(id);
+    if (!appt) return sendJson(res, 404, { ok: false, error: 'Appointment not found' });
+    if (String(appt.status).toLowerCase() === 'cancelled') {
+      return sendJson(res, 400, { ok: false, error: 'Cancelled appointment cannot be changed' });
+    }
+
+    db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(nextStatus, id);
+    return sendJson(res, 200, { ok: true, message: 'Appointment status updated', appointment: { id, status: nextStatus } });
   }
 
   if (req.method === 'GET' && pathname === '/api/appointments') {
