@@ -477,6 +477,39 @@ const server = http.createServer(async (req, res) => {
     return getDoctor(req, res, pathname.slice('/api/doctors/'.length));
   }
 
+  if (req.method === 'GET' && (pathname === '/api/my-appointments' || pathname === '/api/my-appointments/')) {
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
+    const rows = db.prepare(`
+      SELECT a.id, a.date, a.time, a.status, a.created_at,
+             d.name AS doctor_name, d.specialization AS department
+      FROM appointments a
+      JOIN doctors d ON d.id = a.doctor_id
+      WHERE a.patient_id = ?
+      ORDER BY a.date DESC, a.time DESC, a.id DESC
+    `).all(user.id);
+    return sendJson(res, 200, { ok: true, appointments: rows });
+  }
+
+  if (req.method === 'POST' && pathname.startsWith('/api/appointments/') && pathname.endsWith('/cancel')) {
+    const parts = pathname.split('/');
+    const id = Number(parts[3]);
+    if (!Number.isInteger(id) || id < 1 || parts.length !== 5) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid appointment id' });
+    }
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
+    const appt = db.prepare('SELECT id, patient_id, status FROM appointments WHERE id = ?').get(id);
+    if (!appt || appt.patient_id !== user.id) {
+      return sendJson(res, 404, { ok: false, error: 'Appointment not found' });
+    }
+    if (appt.status === 'cancelled') {
+      return sendJson(res, 200, { ok: true, message: 'Appointment already cancelled' });
+    }
+    db.prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?").run(id);
+    return sendJson(res, 200, { ok: true, message: 'Appointment cancelled' });
+  }
+
   if (req.method === 'GET' && pathname === '/api/appointments') {
     return sendJson(res, 200, db.prepare('SELECT * FROM appointments ORDER BY id').all());
   }
@@ -491,6 +524,11 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=UTF-8' });
     res.end('Forbidden');
     return;
+  }
+
+  // Ensure unknown API routes always return JSON (never HTML from static fallback).
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    return sendJson(res, 404, { ok: false, error: 'API endpoint not found' });
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
