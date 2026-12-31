@@ -263,7 +263,7 @@
       data = { errors: [text] };
     }
     if (Array.isArray(data.errors) && data.errors.length) return { data, message: data.errors.join(' ') };
-    return { data, message: data.error || text || `Server returned status ${res.status}` };
+    return { data, message: data.message || data.error || text || `Server returned status ${res.status}` };
   }
 
   // ---------- Booking login guard ----------
@@ -332,7 +332,7 @@
       }
       try {
         const res = await fetch(
-          '/api/availability?doctor_id=' + encodeURIComponent(doctorId) + '&date=' + encodeURIComponent(dateValue),
+          '/api/booked-slots?doctorId=' + encodeURIComponent(doctorId) + '&date=' + encodeURIComponent(dateValue),
           { credentials: 'same-origin' }
         );
         const data = await res.json();
@@ -470,8 +470,8 @@
         const { data, message: errorMessage } = readServerError(res, text);
 
         if (!res.ok || !data.ok) {
-          if (res.status === 401 && errorMessage === 'Please login first to book an appointment') {
-            window.location.href = 'login.html?message=' + encodeURIComponent(errorMessage);
+          if (res.status === 401 && (errorMessage === 'Please login first to book an appointment' || data.message === 'Please login first to book an appointment')) {
+            window.location.href = 'login.html?message=' + encodeURIComponent(errorMessage || data.message);
             return;
           }
           setStatus(statusEl, errorMessage, 'error');

@@ -236,21 +236,21 @@ function validateBookingDate(date) {
 }
 
 function handleAvailability(req, res, url) {
-  const doctorId = Number(url.searchParams.get('doctor_id'));
+  const doctorId = Number(url.searchParams.get('doctor_id') || url.searchParams.get('doctorId'));
   const date = String(url.searchParams.get('date') || '').trim();
   if (!Number.isInteger(doctorId) || doctorId < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return sendJson(res, 400, { error: 'Provide doctor_id and date' });
+    return sendJson(res, 400, { ok: false, error: 'Provide doctorId and date' });
   }
 
   const doctor = db.prepare('SELECT id FROM doctors WHERE id = ?').get(doctorId);
-  if (!doctor) return sendJson(res, 404, { error: 'Doctor not found' });
+  if (!doctor) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
 
   const booked = db.prepare(`
     SELECT time FROM appointments
     WHERE doctor_id = ? AND date = ? AND status != 'cancelled'
   `).all(doctorId, date).map((row) => row.time);
 
-  return sendJson(res, 200, { slots: TIME_SLOTS, booked });
+  return sendJson(res, 200, { ok: true, slots: TIME_SLOTS, booked });
 }
 
 async function handleBookAppointment(req, res) {
@@ -283,7 +283,7 @@ async function handleBookAppointment(req, res) {
       WHERE doctor_id = ? AND date = ? AND time = ? AND status != 'cancelled'
     `).get(doctorId, date, time);
     if (conflict) {
-      return sendJson(res, 409, { ok: false, errors: ['This time is already booked, choose another time'] });
+      return sendJson(res, 409, { ok: false, message: 'This time slot is already booked for this doctor. Please choose another time.' });
     }
 
     const result = db.prepare(`
@@ -310,7 +310,7 @@ async function handleBookAppointment(req, res) {
     });
   } catch (err) {
     if (String(err.message || '').includes('UNIQUE')) {
-      return sendJson(res, 409, { ok: false, errors: ['This time is already booked, choose another time'] });
+      return sendJson(res, 409, { ok: false, message: 'This time slot is already booked for this doctor. Please choose another time.' });
     }
     const status = err.message === 'Payload too large' ? 413 : 400;
     return sendJson(res, status, { ok: false, errors: [err.message || 'Bad request'] });
@@ -468,7 +468,7 @@ const server = http.createServer(async (req, res) => {
     return handleAppointmentRequest(req, res);
   }
 
-  if (req.method === 'GET' && pathname === '/api/availability') {
+  if (req.method === 'GET' && (pathname === '/api/availability' || pathname === '/api/booked-slots')) {
     return handleAvailability(req, res, url);
   }
 
