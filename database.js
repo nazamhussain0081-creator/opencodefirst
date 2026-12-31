@@ -60,6 +60,34 @@ if (!hasRoleColumn) {
   console.log('[Database] Added missing users.role column (default: patient)');
 }
 
+// Safe migration: extend doctors table for admin management (keeps existing columns/data).
+const doctorColumns = db.prepare("PRAGMA table_info(doctors)").all();
+const doctorColNames = new Set(doctorColumns.map((c) => c.name));
+const addDoctorColumn = (name, sql) => {
+  if (!doctorColNames.has(name)) {
+    db.exec(sql);
+    console.log('[Database] Added missing doctors.' + name + ' column');
+  }
+};
+addDoctorColumn('department', "ALTER TABLE doctors ADD COLUMN department TEXT");
+addDoctorColumn('qualification', "ALTER TABLE doctors ADD COLUMN qualification TEXT NOT NULL DEFAULT ''");
+addDoctorColumn('fee', "ALTER TABLE doctors ADD COLUMN fee INTEGER NOT NULL DEFAULT 0");
+addDoctorColumn('timing', "ALTER TABLE doctors ADD COLUMN timing TEXT");
+addDoctorColumn('is_active', "ALTER TABLE doctors ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1");
+
+function backfillDoctorColumns() {
+  db.exec(`
+    UPDATE doctors
+    SET department = COALESCE(NULLIF(department, ''), specialization),
+        timing = COALESCE(NULLIF(timing, ''), available_time),
+        qualification = COALESCE(qualification, ''),
+        is_active = COALESCE(is_active, 1),
+        fee = COALESCE(fee, 0)
+  `);
+}
+// Backfill new columns from existing data so nothing disappears.
+backfillDoctorColumns();
+
 // Starting doctors from doctors.html, with timings from services.html.
 const SEED_DOCTORS = [
   { name: 'Dr. Sarah Mitchell', specialization: 'Cardiology', experience: '15+ years', available_days: 'Mon, Wed, Fri', available_time: '8:00 AM - 8:00 PM' },
@@ -92,5 +120,6 @@ if (count === 0) {
   }
   console.log(`[Database] Seeded ${SEED_DOCTORS.length} doctors into hospital.db`);
 }
+backfillDoctorColumns();
 
 module.exports = { db, DB_PATH };

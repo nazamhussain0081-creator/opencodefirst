@@ -535,14 +535,15 @@
   function initDoctorFilters() {
     const searchInput = qs('#doctor-search');
     const deptFilter = qs('#doctor-department');
-    const cards = qsa('.doctor-card[data-name][data-department]');
-    if (!searchInput || !deptFilter || !cards.length) return;
+    const grid = qs('#doctors-grid') || qs('.doctors-grid');
+    if (!searchInput || !deptFilter || !grid) return;
 
     const resultsNote = qs('#doctor-results-note');
     const noResults = qs('#no-doctor-results');
     const resetBtn = qs('#doctor-reset');
 
     const apply = () => {
+      const cards = qsa('.doctor-card[data-name][data-department]', grid);
       const term = searchInput.value.trim().toLowerCase();
       const dept = deptFilter.value;
       let visible = 0;
@@ -560,7 +561,7 @@
       if (resultsNote) {
         resultsNote.textContent = 'Showing ' + visible + ' of ' + cards.length + ' doctors.';
       }
-      if (noResults) noResults.classList.toggle('show', visible === 0);
+      if (noResults) noResults.classList.toggle('show', visible === 0 && cards.length > 0);
     };
 
     searchInput.addEventListener('input', apply);
@@ -573,6 +574,87 @@
         apply();
       });
     }
+
+    grid._applyDoctorFilters = apply;
+    apply();
+  }
+
+  // ---------- Doctors page (load from API) ----------
+  function initDoctorsPage() {
+    const grid = qs('#doctors-grid[data-dynamic]');
+    if (!grid) return;
+
+    const resultsNote = qs('#doctor-results-note');
+    const DOCTOR_IMAGES = {
+      'Dr. Sarah Mitchell': 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=800&auto=format&fit=crop',
+      'Dr. James Carter': 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?q=80&w=800&auto=format&fit=crop',
+      'Dr. Emily Chen': 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?q=80&w=800&auto=format&fit=crop',
+      'Dr. Michael Ross': 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=800&auto=format&fit=crop',
+      'Dr. Hannah Patel': 'https://images.unsplash.com/photo-1651008376811-b90baee60c1f?q=80&w=800&auto=format&fit=crop',
+      'Dr. Noah Bennett': 'https://images.unsplash.com/photo-1622902046580-2b47f47f5471?q=80&w=800&auto=format&fit=crop',
+      'Dr. David Alvarez': 'https://images.unsplash.com/photo-1582750433449-648ed127bb54?q=80&w=800&auto=format&fit=crop',
+      'Dr. Priya Nair': 'https://images.unsplash.com/photo-1551601651-2a8555f1a136?q=80&w=800&auto=format&fit=crop',
+      'Dr. Olivia Brooks': 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?q=80&w=800&auto=format&fit=crop',
+      'Dr. Daniel Kim': 'https://images.unsplash.com/photo-1612531386530-97286d97c2d2?q=80&w=800&auto=format&fit=crop',
+      'Dr. Robert Hayes': 'https://images.unsplash.com/photo-1638202993928-7267aad84c31?q=80&w=800&auto=format&fit=crop',
+      'Dr. Amina Yusuf': 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?q=80&w=800&auto=format&fit=crop'
+    };
+    const PLACEHOLDER_IMG = 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?q=80&w=800&auto=format&fit=crop';
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    const render = (doctors) => {
+      if (!doctors.length) {
+        grid.innerHTML = '<div class="no-results show" style="grid-column:1/-1;"><p class="mb-0">No doctors are available at the moment.</p></div>';
+        if (resultsNote) resultsNote.textContent = 'Showing 0 of 0 doctors.';
+        return;
+      }
+      grid.innerHTML = doctors.map((d, i) => {
+        const name = d.name || 'Doctor';
+        const dept = d.department || d.specialization || 'General';
+        const qual = d.qualification || dept;
+        const exp = d.experience || '-';
+        const days = d.available_days || 'Contact hospital';
+        const timing = d.timing || d.available_time || '';
+        const fee = Number(d.fee || 0);
+        const img = DOCTOR_IMAGES[name] || PLACEHOLDER_IMG;
+        const delay = (0.05 + (i % 4) * 0.07).toFixed(2);
+        return '<article class="doctor-card reveal is-visible" data-name="' + esc(name) + '" data-role="' + esc(qual) + '" data-department="' + esc(dept) + '" style="--delay: ' + delay + 's">' +
+          '<div class="doctor-photo"><img src="' + esc(img) + '" alt="' + esc(name) + ', ' + esc(qual) + '" loading="lazy"></div>' +
+          '<div class="doctor-info">' +
+            '<h3>' + esc(name) + '</h3>' +
+            '<p class="doctor-role">' + esc(qual) + '</p>' +
+            '<p class="doctor-bio">Providing trusted care in ' + esc(dept.toLowerCase()) + ' with a patient-first approach.</p>' +
+            '<div class="doctor-meta">' +
+              '<p><strong>Department:</strong> ' + esc(dept) + '</p>' +
+              '<p><strong>Experience:</strong> ' + esc(exp) + '</p>' +
+              '<p><strong>Available Days:</strong> ' + esc(days) + '</p>' +
+              (timing ? '<p><strong>Timing:</strong> ' + esc(timing) + '</p>' : '') +
+              (fee > 0 ? '<p><strong>Fee:</strong> $' + esc(String(fee)) + '</p>' : '') +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('');
+
+      if (typeof grid._applyDoctorFilters === 'function') {
+        grid._applyDoctorFilters();
+      } else if (resultsNote) {
+        resultsNote.textContent = 'Showing ' + doctors.length + ' of ' + doctors.length + ' doctors.';
+      }
+    };
+
+    (async () => {
+      try {
+        const res = await fetch('/api/doctors', { credentials: 'same-origin' });
+        const data = await res.json();
+        const doctors = Array.isArray(data) ? data : (Array.isArray(data && data.doctors) ? data.doctors : []);
+        render(doctors);
+      } catch (err) {
+        grid.innerHTML = '<div class="no-results show" style="grid-column:1/-1;"><p class="mb-0">Unable to load doctors right now. Please refresh the page.</p></div>';
+        if (resultsNote) resultsNote.textContent = 'Could not load doctors.';
+      }
+    })();
   }
 
   // ---------- FAQ accordion ----------
@@ -710,6 +792,7 @@
     initAppointmentForm();
     initContactForm();
     initDoctorFilters();
+    initDoctorsPage();
     initFaq();
     initBackToTop();
     initDateMin();

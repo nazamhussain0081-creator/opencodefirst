@@ -242,8 +242,8 @@ function handleAvailability(req, res, url) {
     return sendJson(res, 400, { ok: false, error: 'Provide doctorId and date' });
   }
 
-  const doctor = db.prepare('SELECT id FROM doctors WHERE id = ?').get(doctorId);
-  if (!doctor) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
+  const doctor = db.prepare('SELECT id, is_active FROM doctors WHERE id = ?').get(doctorId);
+  if (!doctor || Number(doctor.is_active) === 0) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
 
   const booked = db.prepare(`
     SELECT time FROM appointments
@@ -444,15 +444,42 @@ function handleLogout(req, res) {
 
 function getDoctor(req, res, idText) {
   const id = Number(idText);
-  if (!/^\d+$/.test(idText) || !Number.isInteger(id) || id < 1) {
-    return sendJson(res, 400, { error: 'Invalid doctor id' });
+  if (!/^d+$/.test(idText) || !Number.isInteger(id) || id < 1) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid doctor id' });
   }
 
-  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id);
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ? AND COALESCE(is_active, 1) = 1').get(id);
   if (!doctor) {
-    return sendJson(res, 404, { error: 'Doctor not found' });
+    return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
   }
-  return sendJson(res, 200, doctor);
+  return sendJson(res, 200, normalizeDoctor(doctor));
+}
+
+function requireAdmin(req, res) {
+  const user = getCurrentUser(req);
+  if (!user) {
+    sendJson(res, 401, { ok: false, error: 'Please login first' });
+    return null;
+  }
+  if (user.role !== 'admin') {
+    sendJson(res, 403, { ok: false, error: 'Admin access required' });
+    return null;
+  }
+  return user;
+}
+
+function normalizeDoctor(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    department: row.department || row.specialization || '',
+    specialization: row.specialization || row.department || '',
+    timing: row.timing || row.available_time || '',
+    available_time: row.available_time || row.timing || '',
+    qualification: row.qualification || '',
+    fee: Number(row.fee || 0),
+    is_active: Number(row.is_active == null ? 1 : row.is_active)
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -491,7 +518,113 @@ const server = http.createServer(async (req, res) => {
 
   // Database-backed read endpoints.
   if (req.method === 'GET' && pathname === '/api/doctors') {
-    return sendJson(res, 200, db.prepare('SELECT * FROM doctors ORDER BY id').all());
+    const rows = db.prepare('SELECT * FROM doctors WHERE COALESCE(is_active, 1) = 1 ORDER BY id').all().map(normalizeDoctor);
+    return sendJson(res, 200, rows);
+  }
+
+  // Admin doctor management (must be before generic /api/doctors/:id).
+  if (req.method === 'GET' && (pathname === '/api/admin/doctors' || pathname === '/api/admin/doctors/')) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+    const rows = db.prepare('SELECT * FROM doctors ORDER BY id DESC').all().map(normalizeDoctor);
+    return sendJson(res, 200, { ok: true, doctors: rows });
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/admin/doctors' || pathname === '/api/admin/doctors/')) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+    try {
+      const body = await parseBody(req);
+      const name = String(body.name || '').trim();
+      const department = String(body.department || body.specialization || '').trim();
+      const qualification = String(body.qualification || '').trim();
+      const experience = String(body.experience || '').trim();
+      const fee = Number(body.fee);
+      const timing = String(body.timing || body.available_time || '').trim();
+      const availableDays = String(body.available_days || body.availableDays || 'Mon - Sat').trim();
+
+      const errors = [];
+      if (name.length < 2) errors.push('Doctor name is required.');
+      if (!department) errors.push('Department is required.');
+      if (!qualification) errors.push('Qualification is required.');
+      if (!experience) errors.push('Experience is required.');
+      if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
+      if (!timing) errors.push('Timing is required.');
+      if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+      const result = db.prepare(`
+        INSERT INTO doctors (name, specialization, department, experience, qualification, fee, available_days, available_time, timing, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing);
+      const doctor = normalizeDoctor(db.prepare('SELECT * FROM doctors WHERE id = ?').get(result.lastInsertRowid));
+      return sendJson(res, 201, { ok: true, doctor });
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+  }
+
+  if ((req.method === 'PATCH' || req.method === 'POST') && pathname.startsWith('/api/admin/doctors/')) {
+    const parts = pathname.split('/').filter(Boolean); // [api,admin,doctors,:id] or [...,:id,deactivate]
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+
+    // /api/admin/doctors/:id/deactivate
+    if (parts.length === 5 && parts[4] === 'deactivate') {
+      const id = Number(parts[3]);
+      if (!Number.isInteger(id) || id < 1) return sendJson(res, 400, { ok: false, error: 'Invalid doctor id' });
+      const existing = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id);
+      if (!existing) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
+      db.prepare('UPDATE doctors SET is_active = 0 WHERE id = ?').run(id);
+      const doctor = normalizeDoctor(db.prepare('SELECT * FROM doctors WHERE id = ?').get(id));
+      return sendJson(res, 200, { ok: true, message: 'Doctor deactivated', doctor });
+    }
+
+    // /api/admin/doctors/:id (edit)
+    if (parts.length === 4) {
+      const id = Number(parts[3]);
+      if (!Number.isInteger(id) || id < 1) return sendJson(res, 400, { ok: false, error: 'Invalid doctor id' });
+      const existing = db.prepare('SELECT * FROM doctors WHERE id = ?').get(id);
+      if (!existing) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
+      try {
+        const body = await parseBody(req);
+        const name = body.name !== undefined ? String(body.name).trim() : (existing.name || '');
+        const department = body.department !== undefined || body.specialization !== undefined
+          ? String(body.department ?? body.specialization).trim()
+          : (existing.department || existing.specialization || '');
+        const qualification = body.qualification !== undefined ? String(body.qualification).trim() : (existing.qualification || '');
+        const experience = body.experience !== undefined ? String(body.experience).trim() : (existing.experience || '');
+        const fee = body.fee !== undefined ? Number(body.fee) : Number(existing.fee || 0);
+        const timing = body.timing !== undefined || body.available_time !== undefined
+          ? String(body.timing ?? body.available_time).trim()
+          : (existing.timing || existing.available_time || '');
+        const availableDays = body.available_days !== undefined || body.availableDays !== undefined
+          ? String(body.available_days ?? body.availableDays).trim()
+          : (existing.available_days || 'Mon - Sat');
+
+        const errors = [];
+        if (name.length < 2) errors.push('Doctor name is required.');
+        if (!department) errors.push('Department is required.');
+        if (!qualification) errors.push('Qualification is required.');
+        if (!experience) errors.push('Experience is required.');
+        if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
+        if (!timing) errors.push('Timing is required.');
+        if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+        db.prepare(`
+          UPDATE doctors
+          SET name = ?, specialization = ?, department = ?, experience = ?, qualification = ?, fee = ?, available_days = ?, available_time = ?, timing = ?
+          WHERE id = ?
+        `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing, id);
+        const doctor = normalizeDoctor(db.prepare('SELECT * FROM doctors WHERE id = ?').get(id));
+        return sendJson(res, 200, { ok: true, doctor });
+      } catch (err) {
+        const status = err.message === 'Payload too large' ? 413 : 400;
+        return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+      }
+    }
+
+    return sendJson(res, 404, { ok: false, error: 'API endpoint not found' });
   }
 
   if (req.method === 'GET' && pathname.startsWith('/api/doctors/')) {

@@ -2587,3 +2587,65 @@ body.is-admin .nav-admin-panel {
     margin: 14px 18px 0;
   }
 }
+
+/* Admin doctor management */
+.admin-doctor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.admin-doctor-form .form-group { margin: 0; }
+.admin-doctor-form label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+.admin-doctor-form input,
+.admin-doctor-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfdbe5;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.94rem;
+  color: var(--text);
+  background: #fbfdff;
+}
+.admin-doctor-form input:focus,
+.admin-doctor-form select:focus {
+  outline: none;
+  border-color: #8fc7bc;
+  box-shadow: 0 0 0 4px rgba(26, 122, 110, 0.08);
+}
+.admin-inline-input {
+  width: 100%;
+  min-width: 90px;
+  padding: 8px 10px;
+  border: 1px solid #d7e3ec;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.88rem;
+  background: #fff;
+}
+.admin-inline-input:focus {
+  outline: none;
+  border-color: #8fc7bc;
+}
+.doctor-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.doctor-status-pill.is-active { background: #eaf7f1; color: #1f7a55; border: 1px solid #bfe3d1; }
+.doctor-status-pill.is-inactive { background: #f5f6f8; color: #6b7280; border: 1px solid #d9dde3; }
+@media (max-width: 980px) {
+  .admin-doctor-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .admin-doctor-form-grid { grid-template-columns: 1fr; }
+}

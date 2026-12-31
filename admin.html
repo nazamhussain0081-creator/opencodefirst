@@ -119,6 +119,81 @@
             </table>
           </div>
         </div>
+
+        <div class="admin-panel-card reveal" style="margin-top: 28px;">
+          <div class="admin-panel-top">
+            <div>
+              <h2>Doctors</h2>
+              <p id="admin-doctors-subtitle">Manage doctors shown on the website and booking form.</p>
+            </div>
+          </div>
+
+          <div id="doctor-feedback" class="form-status admin-feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+          <div style="padding: 20px 24px; border-bottom: 1px solid var(--border);">
+            <h3 style="margin:0 0 14px; font-size:1.05rem; color:var(--navy);">Add Doctor</h3>
+            <form id="add-doctor-form" class="admin-doctor-form" novalidate>
+              <div class="admin-doctor-form-grid">
+                <div class="form-group">
+                  <label for="doc-name">Name *</label>
+                  <input type="text" id="doc-name" name="name" placeholder="Dr. Jane Smith" required>
+                </div>
+                <div class="form-group">
+                  <label for="doc-department">Department *</label>
+                  <select id="doc-department" name="department" required>
+                    <option value="">Select department</option>
+                    <option value="General Medicine">General Medicine</option>
+                    <option value="Cardiology">Cardiology</option>
+                    <option value="Pediatrics">Pediatrics</option>
+                    <option value="Orthopedics">Orthopedics</option>
+                    <option value="Neurology">Neurology</option>
+                    <option value="Emergency Care">Emergency Care</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="doc-qualification">Qualification *</label>
+                  <input type="text" id="doc-qualification" name="qualification" placeholder="MBBS, FCPS" required>
+                </div>
+                <div class="form-group">
+                  <label for="doc-experience">Experience *</label>
+                  <input type="text" id="doc-experience" name="experience" placeholder="10+ years" required>
+                </div>
+                <div class="form-group">
+                  <label for="doc-fee">Fee (USD) *</label>
+                  <input type="number" id="doc-fee" name="fee" min="0" step="1" placeholder="100" required>
+                </div>
+                <div class="form-group">
+                  <label for="doc-timing">Timing *</label>
+                  <input type="text" id="doc-timing" name="timing" placeholder="Mon-Fri 9:00 AM - 5:00 PM" required>
+                </div>
+              </div>
+              <div style="margin-top: 14px;">
+                <button type="submit" class="btn btn-primary" id="add-doctor-btn">Add Doctor</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Department</th>
+                  <th>Qualification</th>
+                  <th>Experience</th>
+                  <th>Fee</th>
+                  <th>Timing</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-doctors-body">
+                <tr class="admin-empty-row"><td colspan="9">Loading doctors...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -374,24 +449,159 @@
         });
       }
 
+      // ---------- Doctors management (admin) ----------
+      var doctorsBody = document.getElementById('admin-doctors-body');
+      var doctorFeedback = document.getElementById('doctor-feedback');
+      var doctorSubtitle = document.getElementById('admin-doctors-subtitle');
+      var addDoctorForm = document.getElementById('add-doctor-form');
+      var addDoctorBtn = document.getElementById('add-doctor-btn');
+
+      function showDoctorFeedback(message, type) {
+        if (!doctorFeedback) return;
+        doctorFeedback.textContent = message || '';
+        doctorFeedback.className = 'form-status admin-feedback ' + (type ? 'is-' + type : '');
+        doctorFeedback.hidden = !message;
+      }
+
+      function renderDoctors(doctors) {
+        if (!doctorsBody) return;
+        if (!doctors.length) {
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="9">No doctors found.</td></tr>';
+          if (doctorSubtitle) doctorSubtitle.textContent = 'No doctors in the system yet.';
+          return;
+        }
+        var activeCount = doctors.filter(function (d) { return Number(d.is_active) === 1; }).length;
+        if (doctorSubtitle) doctorSubtitle.textContent = 'Managing ' + doctors.length + ' doctors (' + activeCount + ' active). Deactivated doctors are hidden from booking but kept for appointment history.';
+
+        doctorsBody.innerHTML = doctors.map(function (doc) {
+          var active = Number(doc.is_active) === 1;
+          var feeVal = Number(doc.fee || 0);
+          var timingVal = doc.timing || doc.available_time || '';
+          return (
+            '<tr data-doctor-id="' + escapeHtml(doc.id) + '">' +
+              '<td>#' + escapeHtml(doc.id) + '</td>' +
+              '<td>' + escapeHtml(doc.name || '-') + '</td>' +
+              '<td>' + escapeHtml(doc.department || doc.specialization || '-') + '</td>' +
+              '<td>' + escapeHtml(doc.qualification || '-') + '</td>' +
+              '<td>' + escapeHtml(doc.experience || '-') + '</td>' +
+              '<td><input type="number" min="0" step="1" class="admin-inline-input" data-doc-fee="' + escapeHtml(doc.id) + '" value="' + escapeHtml(feeVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td><input type="text" class="admin-inline-input" data-doc-timing="' + escapeHtml(doc.id) + '" value="' + escapeHtml(timingVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td><span class="doctor-status-pill ' + (active ? 'is-active' : 'is-inactive') + '">' + (active ? 'Active' : 'Inactive') + '</span></td>' +
+              '<td>' +
+                '<div class="admin-actions">' +
+                  (active ? '<button type="button" class="btn-admin-action btn-admin-confirm" data-doc-save="' + escapeHtml(doc.id) + '">Save</button>' : '') +
+                  (active ? '<button type="button" class="btn-admin-action btn-admin-cancel" data-doc-deactivate="' + escapeHtml(doc.id) + '">Deactivate</button>' : '<span class="admin-patient-phone">-</span>') +
+                '</div>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      async function loadDoctors() {
+        if (!doctorsBody) return;
+        try {
+          var res = await fetch('/api/admin/doctors', { credentials: 'same-origin' });
+          if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin to access the admin panel.'); return; }
+          if (res.status === 403) { window.location.href = 'index.html'; return; }
+          var data = await res.json();
+          if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not load doctors.');
+          renderDoctors(Array.isArray(data.doctors) ? data.doctors : []);
+        } catch (err) {
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="9">' + escapeHtml(err.message || 'Could not load doctors.') + '</td></tr>';
+          showDoctorFeedback(err.message || 'Could not load doctors.', 'error');
+        }
+      }
+
+      async function addDoctor() {
+        if (!addDoctorForm) return;
+        var name = document.getElementById('doc-name').value.trim();
+        var department = document.getElementById('doc-department').value.trim();
+        var qualification = document.getElementById('doc-qualification').value.trim();
+        var experience = document.getElementById('doc-experience').value.trim();
+        var feeRaw = document.getElementById('doc-fee').value;
+        var timing = document.getElementById('doc-timing').value.trim();
+        var fee = Number(feeRaw);
+        var errors = [];
+        if (name.length < 2) errors.push('Name is required.');
+        if (!department) errors.push('Department is required.');
+        if (!qualification) errors.push('Qualification is required.');
+        if (!experience) errors.push('Experience is required.');
+        if (feeRaw === '' || !Number.isFinite(fee) || fee < 0) errors.push('Fee must be 0 or more.');
+        if (!timing) errors.push('Timing is required.');
+        if (errors.length) { showDoctorFeedback(errors.join(' '), 'error'); return; }
+        if (addDoctorBtn) { addDoctorBtn.disabled = true; addDoctorBtn.textContent = 'Adding...'; }
+        showDoctorFeedback('', '');
+        try {
+          var res = await fetch('/api/admin/doctors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+            body: JSON.stringify({ name: name, department: department, qualification: qualification, experience: experience, fee: fee, timing: timing }) });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
+          if (res.status === 403) { window.location.href = 'index.html'; return; }
+          if (!res.ok || !data.ok) throw new Error((data && (data.error || (data.errors && data.errors.join(' ')))) || 'Could not add doctor.');
+          addDoctorForm.reset();
+          showDoctorFeedback('Doctor added successfully.', 'success');
+          await loadDoctors();
+        } catch (err) { showDoctorFeedback(err.message || 'Could not add doctor.', 'error'); }
+        finally { if (addDoctorBtn) { addDoctorBtn.disabled = false; addDoctorBtn.textContent = 'Add Doctor'; } }
+      }
+
+      async function saveDoctor(id, btn) {
+        var feeInput = document.querySelector('[data-doc-fee="' + id + '"]');
+        var timingInput = document.querySelector('[data-doc-timing="' + id + '"]');
+        if (!feeInput || !timingInput) return;
+        var fee = Number(feeInput.value);
+        var timing = timingInput.value.trim();
+        if (!Number.isFinite(fee) || fee < 0) { showDoctorFeedback('Fee must be a valid number (0 or more).', 'error'); return; }
+        if (!timing) { showDoctorFeedback('Timing is required.', 'error'); return; }
+        btn.disabled = true; btn.textContent = 'Saving...'; showDoctorFeedback('', '');
+        try {
+          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fee: fee, timing: timing }) });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
+          if (res.status === 403) { window.location.href = 'index.html'; return; }
+          if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not update doctor.');
+          showDoctorFeedback('Doctor updated successfully.', 'success');
+          await loadDoctors();
+        } catch (err) { showDoctorFeedback(err.message || 'Could not update doctor.', 'error'); btn.disabled = false; btn.textContent = 'Save'; }
+      }
+
+      async function deactivateDoctor(id, btn) {
+        if (!window.confirm('Deactivate this doctor? They will be hidden from the doctors page and booking form, but existing appointments will remain.')) return;
+        btn.disabled = true; btn.textContent = 'Deactivating...'; showDoctorFeedback('', '');
+        try {
+          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id) + '/deactivate', { method: 'PATCH', credentials: 'same-origin' });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
+          if (res.status === 403) { window.location.href = 'index.html'; return; }
+          if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not deactivate doctor.');
+          showDoctorFeedback('Doctor deactivated.', 'success');
+          await loadDoctors();
+        } catch (err) { showDoctorFeedback(err.message || 'Could not deactivate doctor.', 'error'); btn.disabled = false; btn.textContent = 'Deactivate'; }
+      }
+
+      document.addEventListener('click', function (e) {
+        var saveBtn = e.target.closest('[data-doc-save]');
+        if (saveBtn) { saveDoctor(saveBtn.getAttribute('data-doc-save'), saveBtn); return; }
+        var deactBtn = e.target.closest('[data-doc-deactivate]');
+        if (deactBtn) { deactivateDoctor(deactBtn.getAttribute('data-doc-deactivate'), deactBtn); }
+      });
+
+      if (addDoctorForm) {
+        addDoctorForm.addEventListener('submit', function (e) { e.preventDefault(); addDoctor(); });
+      }
+
       async function init() {
         // Guard: admin only.
         try {
           var res = await fetch('/api/me', { credentials: 'same-origin' });
           var data = await res.json();
           var user = data && data.user;
-          if (!user) {
-            window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin to access the admin panel.');
-            return;
-          }
-          if (user.role !== 'admin') {
-            window.location.href = 'index.html';
-            return;
-          }
-        } catch (e) {
-          // If /api/me fails, fall through to loadAppointments which will handle auth errors.
-        }
+          if (!user) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin to access the admin panel.'); return; }
+          if (user.role !== 'admin') { window.location.href = 'index.html'; return; }
+        } catch (e) { /* fall through */ }
         loadAppointments();
+        loadDoctors();
       }
 
       if (document.readyState === 'loading') {
