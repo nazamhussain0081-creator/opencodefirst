@@ -166,6 +166,26 @@
                   <label for="doc-timing">Timing *</label>
                   <input type="text" id="doc-timing" name="timing" placeholder="Mon-Fri 9:00 AM - 5:00 PM" required>
                 </div>
+                <div class="form-group admin-doctor-days">
+                  <label>Available Days *</label>
+                  <div class="admin-day-checkboxes">
+                    <label><input type="checkbox" name="available_days" value="Mon" checked> Mon</label>
+                    <label><input type="checkbox" name="available_days" value="Tue" checked> Tue</label>
+                    <label><input type="checkbox" name="available_days" value="Wed" checked> Wed</label>
+                    <label><input type="checkbox" name="available_days" value="Thu" checked> Thu</label>
+                    <label><input type="checkbox" name="available_days" value="Fri" checked> Fri</label>
+                    <label><input type="checkbox" name="available_days" value="Sat" checked> Sat</label>
+                    <label><input type="checkbox" name="available_days" value="Sun"> Sun</label>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="doc-start-hour">Start Hour *</label>
+                  <select id="doc-start-hour" name="start_hour"></select>
+                </div>
+                <div class="form-group">
+                  <label for="doc-end-hour">End Hour *</label>
+                  <select id="doc-end-hour" name="end_hour"></select>
+                </div>
               </div>
               <div style="margin-top: 14px;">
                 <button type="submit" class="btn btn-primary" id="add-doctor-btn">Add Doctor</button>
@@ -184,12 +204,14 @@
                   <th>Experience</th>
                   <th>Fee</th>
                   <th>Timing</th>
+                  <th>Available Days</th>
+                  <th>Hours</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-doctors-body">
-                <tr class="admin-empty-row"><td colspan="9">Loading doctors...</td></tr>
+                <tr class="admin-empty-row"><td colspan="11">Loading doctors...</td></tr>
               </tbody>
             </table>
           </div>
@@ -455,6 +477,44 @@
       var doctorSubtitle = document.getElementById('admin-doctors-subtitle');
       var addDoctorForm = document.getElementById('add-doctor-form');
       var addDoctorBtn = document.getElementById('add-doctor-btn');
+      var DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      var startHourSelect = document.getElementById('doc-start-hour');
+      var endHourSelect = document.getElementById('doc-end-hour');
+
+      function formatHour(hour) {
+        var h = Number(hour);
+        var label12 = h % 12 === 0 ? 12 : h % 12;
+        return label12 + ':00 ' + (h >= 12 ? 'PM' : 'AM');
+      }
+
+      function populateHourSelect(select, defaultHour) {
+        if (!select) return;
+        var html = '';
+        for (var h = 0; h <= 23; h++) {
+          html += '<option value="' + h + '">' + formatHour(h) + '</option>';
+        }
+        select.innerHTML = html;
+        select.value = String(defaultHour);
+      }
+
+      populateHourSelect(startHourSelect, 9);
+      populateHourSelect(endHourSelect, 17);
+
+      function readSelectedDays() {
+        return DAY_NAMES.filter(function (day) {
+          var cb = addDoctorForm ? addDoctorForm.querySelector('input[name="available_days"][value="' + day + '"]') : null;
+          return cb && cb.checked;
+        });
+      }
+
+      function setSelectedDays(days) {
+        if (!addDoctorForm) return;
+        var valid = (days || []).map(function (d) { return String(d).trim().slice(0, 3); });
+        DAY_NAMES.forEach(function (day) {
+          var cb = addDoctorForm.querySelector('input[name="available_days"][value="' + day + '"]');
+          if (cb) cb.checked = valid.indexOf(day) !== -1;
+        });
+      }
 
       function showDoctorFeedback(message, type) {
         if (!doctorFeedback) return;
@@ -466,7 +526,7 @@
       function renderDoctors(doctors) {
         if (!doctorsBody) return;
         if (!doctors.length) {
-          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="9">No doctors found.</td></tr>';
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="11">No doctors found.</td></tr>';
           if (doctorSubtitle) doctorSubtitle.textContent = 'No doctors in the system yet.';
           return;
         }
@@ -477,6 +537,22 @@
           var active = Number(doc.is_active) === 1;
           var feeVal = Number(doc.fee || 0);
           var timingVal = doc.timing || doc.available_time || '';
+          var daysVal = doc.available_days || 'Mon - Sat';
+          var startHour = Number(doc.start_hour != null ? doc.start_hour : 9);
+          var endHour = Number(doc.end_hour != null ? doc.end_hour : 17);
+          var hoursHtml = '<div class="admin-inline-hours">' +
+            '<select class="admin-inline-input" data-doc-start-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
+              Array.from({ length: 24 }, function (_, h) {
+                return '<option value="' + h + '"' + (h === startHour ? ' selected' : '') + '>' + formatHour(h) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<span>to</span>' +
+            '<select class="admin-inline-input" data-doc-end-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
+              Array.from({ length: 24 }, function (_, h) {
+                return '<option value="' + h + '"' + (h === endHour ? ' selected' : '') + '>' + formatHour(h) + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>';
           return (
             '<tr data-doctor-id="' + escapeHtml(doc.id) + '">' +
               '<td>#' + escapeHtml(doc.id) + '</td>' +
@@ -486,6 +562,8 @@
               '<td>' + escapeHtml(doc.experience || '-') + '</td>' +
               '<td><input type="number" min="0" step="1" class="admin-inline-input" data-doc-fee="' + escapeHtml(doc.id) + '" value="' + escapeHtml(feeVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
               '<td><input type="text" class="admin-inline-input" data-doc-timing="' + escapeHtml(doc.id) + '" value="' + escapeHtml(timingVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td><input type="text" class="admin-inline-input" data-doc-days="' + escapeHtml(doc.id) + '" value="' + escapeHtml(daysVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td>' + hoursHtml + '</td>' +
               '<td><span class="doctor-status-pill ' + (active ? 'is-active' : 'is-inactive') + '">' + (active ? 'Active' : 'Inactive') + '</span></td>' +
               '<td>' +
                 '<div class="admin-actions">' +
@@ -508,7 +586,7 @@
           if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not load doctors.');
           renderDoctors(Array.isArray(data.doctors) ? data.doctors : []);
         } catch (err) {
-          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="9">' + escapeHtml(err.message || 'Could not load doctors.') + '</td></tr>';
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="11">' + escapeHtml(err.message || 'Could not load doctors.') + '</td></tr>';
           showDoctorFeedback(err.message || 'Could not load doctors.', 'error');
         }
       }
@@ -521,6 +599,9 @@
         var experience = document.getElementById('doc-experience').value.trim();
         var feeRaw = document.getElementById('doc-fee').value;
         var timing = document.getElementById('doc-timing').value.trim();
+        var days = readSelectedDays();
+        var startHour = Number(startHourSelect ? startHourSelect.value : 9);
+        var endHour = Number(endHourSelect ? endHourSelect.value : 17);
         var fee = Number(feeRaw);
         var errors = [];
         if (name.length < 2) errors.push('Name is required.');
@@ -529,17 +610,22 @@
         if (!experience) errors.push('Experience is required.');
         if (feeRaw === '' || !Number.isFinite(fee) || fee < 0) errors.push('Fee must be 0 or more.');
         if (!timing) errors.push('Timing is required.');
+        if (!days.length) errors.push('Select at least one available day.');
+        if (endHour < startHour) errors.push('End hour must be after start hour.');
         if (errors.length) { showDoctorFeedback(errors.join(' '), 'error'); return; }
         if (addDoctorBtn) { addDoctorBtn.disabled = true; addDoctorBtn.textContent = 'Adding...'; }
         showDoctorFeedback('', '');
         try {
           var res = await fetch('/api/admin/doctors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-            body: JSON.stringify({ name: name, department: department, qualification: qualification, experience: experience, fee: fee, timing: timing }) });
+            body: JSON.stringify({ name: name, department: department, qualification: qualification, experience: experience, fee: fee, timing: timing, available_days: days.join(','), start_hour: startHour, end_hour: endHour }) });
           var data = await res.json().catch(function () { return {}; });
           if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
           if (res.status === 403) { window.location.href = 'index.html'; return; }
           if (!res.ok || !data.ok) throw new Error((data && (data.error || (data.errors && data.errors.join(' ')))) || 'Could not add doctor.');
           addDoctorForm.reset();
+          setSelectedDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+          populateHourSelect(startHourSelect, 9);
+          populateHourSelect(endHourSelect, 17);
           showDoctorFeedback('Doctor added successfully.', 'success');
           await loadDoctors();
         } catch (err) { showDoctorFeedback(err.message || 'Could not add doctor.', 'error'); }
@@ -549,14 +635,22 @@
       async function saveDoctor(id, btn) {
         var feeInput = document.querySelector('[data-doc-fee="' + id + '"]');
         var timingInput = document.querySelector('[data-doc-timing="' + id + '"]');
+        var daysInput = document.querySelector('[data-doc-days="' + id + '"]');
+        var startInput = document.querySelector('[data-doc-start-hour="' + id + '"]');
+        var endInput = document.querySelector('[data-doc-end-hour="' + id + '"]');
         if (!feeInput || !timingInput) return;
         var fee = Number(feeInput.value);
         var timing = timingInput.value.trim();
+        var days = daysInput ? daysInput.value.trim() : '';
+        var startHour = startInput ? Number(startInput.value) : 9;
+        var endHour = endInput ? Number(endInput.value) : 17;
         if (!Number.isFinite(fee) || fee < 0) { showDoctorFeedback('Fee must be a valid number (0 or more).', 'error'); return; }
         if (!timing) { showDoctorFeedback('Timing is required.', 'error'); return; }
+        if (!days) { showDoctorFeedback('Available days are required.', 'error'); return; }
+        if (endHour < startHour) { showDoctorFeedback('End hour must be after start hour.', 'error'); return; }
         btn.disabled = true; btn.textContent = 'Saving...'; showDoctorFeedback('', '');
         try {
-          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fee: fee, timing: timing }) });
+          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fee: fee, timing: timing, available_days: days, start_hour: startHour, end_hour: endHour }) });
           var data = await res.json().catch(function () { return {}; });
           if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
           if (res.status === 403) { window.location.href = 'index.html'; return; }

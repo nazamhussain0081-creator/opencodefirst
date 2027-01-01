@@ -203,16 +203,66 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 }
 
-const TIME_SLOTS = (() => {
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const formatHourLabel = (hour24) => {
+  const h = ((Number(hour24) % 24) + 24) % 24;
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+};
+const normalizeAvailableDays = (value) => {
+  const raw = String(value || '').trim();
+  if (!raw) return [];
+  const out = [];
+  const seen = new Set();
+  for (const part of raw.split(',')) {
+    const key = part.trim().slice(0, 3).toLowerCase();
+    const match = DAY_NAMES.find((d) => d.toLowerCase() === key);
+    if (match && !seen.has(match)) {
+      seen.add(match);
+      out.push(match);
+    }
+  }
+  return out;
+};
+const availableDaysText = (value) => {
+  const days = normalizeAvailableDays(value);
+  return days.length ? days.join(', ') : 'Not set';
+};
+const parseHour = (value, fallback) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 23 ? n : fallback;
+};
+const getDoctorHours = (doctor) => {
+  const start = parseHour(doctor && doctor.start_hour, 9);
+  let end = parseHour(doctor && doctor.end_hour, 17);
+  if (end < start) end = start;
+  return { start, end };
+};
+const buildTimeSlots = (startHour, endHour) => {
   const slots = [];
-  for (let minutes = 9 * 60; minutes <= 17 * 60; minutes += 30) {
-    const hour24 = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-    slots.push(`${hour12}:${String(mins).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`);
+  for (let hour24 = startHour; hour24 <= endHour; hour24++) {
+    slots.push(formatHourLabel(hour24));
   }
   return slots;
-})();
+};
+const parseTimeTo24Hour = (timeStr) => {
+  const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2]);
+  const period = m[3].toUpperCase();
+  if (hour < 1 || hour > 12 || (minute !== 0 && minute !== 30)) return null;
+  if (period === 'AM') hour = hour === 12 ? 0 : hour;
+  else hour = hour === 12 ? 12 : hour + 12;
+  return { hour, minute };
+};
+const getDayNameForDate = (dateStr) => {
+  const [year, month, day] = String(dateStr || '').split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(dt.getTime())) return null;
+  return DAY_NAMES[dt.getUTCDay()];
+};
 
 function localDateString(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -231,7 +281,6 @@ function validateBookingDate(date) {
     return 'Please choose a valid date.';
   }
   if (date < localDateString()) return 'Please choose today or a future date.';
-  if (parsed.getUTCDay() === 0) return 'Sunday booking is not available. Please choose another day.';
   return null;
 }
 
@@ -242,15 +291,30 @@ function handleAvailability(req, res, url) {
     return sendJson(res, 400, { ok: false, error: 'Provide doctorId and date' });
   }
 
-  const doctor = db.prepare('SELECT id, is_active FROM doctors WHERE id = ?').get(doctorId);
+  const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(doctorId);
   if (!doctor || Number(doctor.is_active) === 0) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
 
+  const { start, end } = getDoctorHours(doctor);
+  const slots = buildTimeSlots(start, end);
+  const dayName = getDayNameForDate(date);
+  const availableDays = normalizeAvailableDays(doctor.available_days);
+  const available = !!dayName && availableDays.includes(dayName);
   const booked = db.prepare(`
     SELECT time FROM appointments
     WHERE doctor_id = ? AND date = ? AND status != 'cancelled'
   `).all(doctorId, date).map((row) => row.time);
 
-  return sendJson(res, 200, { ok: true, slots: TIME_SLOTS, booked });
+  return sendJson(res, 200, {
+    ok: true,
+    slots: available ? slots : [],
+    booked,
+    available,
+    availableDays,
+    availableDaysText: availableDaysText(doctor.available_days),
+    startHour: start,
+    endHour: end,
+    message: available ? '' : `Doctor is not available on this day. Available days: ${availableDaysText(doctor.available_days)}`
+  });
 }
 
 async function handleBookAppointment(req, res) {
@@ -272,11 +336,31 @@ async function handleBookAppointment(req, res) {
     if (!Number.isInteger(doctorId) || doctorId < 1) errors.push('Please select a doctor.');
     const dateError = validateBookingDate(date);
     if (dateError) errors.push(dateError);
-    if (!TIME_SLOTS.includes(time)) errors.push('Please select a valid time slot.');
     if (errors.length) return sendJson(res, 400, { ok: false, errors });
 
     const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(doctorId);
     if (!doctor) return sendJson(res, 400, { ok: false, errors: ['Selected doctor was not found'] });
+
+    const dayName = getDayNameForDate(date);
+    const availableDays = normalizeAvailableDays(doctor.available_days);
+    if (!dayName || !availableDays.includes(dayName)) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: `Doctor is not available on this day. Available days: ${availableDaysText(doctor.available_days)}`,
+        errors: [`Doctor is not available on this day. Available days: ${availableDaysText(doctor.available_days)}`]
+      });
+    }
+
+    const { start, end } = getDoctorHours(doctor);
+    const allowedSlots = buildTimeSlots(start, end);
+    const parsedTime = parseTimeTo24Hour(time);
+    if (!allowedSlots.includes(time) || !parsedTime || parsedTime.hour < start || parsedTime.hour > end || parsedTime.minute !== 0) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: `Selected time is outside the doctor's hours (${formatHourLabel(start)} - ${formatHourLabel(end)}).`,
+        errors: [`Selected time is outside the doctor's hours (${formatHourLabel(start)} - ${formatHourLabel(end)}).`]
+      });
+    }
 
     const conflict = db.prepare(`
       SELECT id FROM appointments
@@ -470,12 +554,16 @@ function requireAdmin(req, res) {
 
 function normalizeDoctor(row) {
   if (!row) return row;
+  const { start, end } = getDoctorHours(row);
   return {
     ...row,
     department: row.department || row.specialization || '',
     specialization: row.specialization || row.department || '',
     timing: row.timing || row.available_time || '',
     available_time: row.available_time || row.timing || '',
+    available_days: availableDaysText(row.available_days),
+    start_hour: start,
+    end_hour: end,
     qualification: row.qualification || '',
     fee: Number(row.fee || 0),
     is_active: Number(row.is_active == null ? 1 : row.is_active)
@@ -541,7 +629,12 @@ const server = http.createServer(async (req, res) => {
       const experience = String(body.experience || '').trim();
       const fee = Number(body.fee);
       const timing = String(body.timing || body.available_time || '').trim();
-      const availableDays = String(body.available_days || body.availableDays || 'Mon - Sat').trim();
+      const days = Array.isArray(body.available_days) || Array.isArray(body.availableDays)
+        ? normalizeAvailableDays([].concat(body.available_days ?? body.availableDays).join(','))
+        : normalizeAvailableDays(body.available_days ?? body.availableDays);
+      const availableDays = days.length ? days.join(',') : 'Mon,Tue,Wed,Thu,Fri,Sat';
+      const startHour = parseHour(body.start_hour ?? body.startHour, 9);
+      const endHour = parseHour(body.end_hour ?? body.endHour, 17);
 
       const errors = [];
       if (name.length < 2) errors.push('Doctor name is required.');
@@ -550,12 +643,16 @@ const server = http.createServer(async (req, res) => {
       if (!experience) errors.push('Experience is required.');
       if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
       if (!timing) errors.push('Timing is required.');
+      if (!days.length) errors.push('Please select at least one available day.');
+      if ((body.start_hour !== undefined && !Number.isInteger(Number(body.start_hour))) || startHour < 0 || startHour > 23) errors.push('Start hour must be between 0 and 23.');
+      if ((body.end_hour !== undefined && !Number.isInteger(Number(body.end_hour))) || endHour < 0 || endHour > 23) errors.push('End hour must be between 0 and 23.');
+      if (endHour < startHour) errors.push('End hour must be after start hour.');
       if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
 
       const result = db.prepare(`
-        INSERT INTO doctors (name, specialization, department, experience, qualification, fee, available_days, available_time, timing, is_active)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-      `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing);
+        INSERT INTO doctors (name, specialization, department, experience, qualification, fee, available_days, available_time, timing, start_hour, end_hour, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing, startHour, endHour);
       const doctor = normalizeDoctor(db.prepare('SELECT * FROM doctors WHERE id = ?').get(result.lastInsertRowid));
       return sendJson(res, 201, { ok: true, doctor });
     } catch (err) {
@@ -598,9 +695,19 @@ const server = http.createServer(async (req, res) => {
         const timing = body.timing !== undefined || body.available_time !== undefined
           ? String(body.timing ?? body.available_time).trim()
           : (existing.timing || existing.available_time || '');
-        const availableDays = body.available_days !== undefined || body.availableDays !== undefined
-          ? String(body.available_days ?? body.availableDays).trim()
-          : (existing.available_days || 'Mon - Sat');
+        const hasDays = body.available_days !== undefined || body.availableDays !== undefined;
+        const days = hasDays
+          ? (Array.isArray(body.available_days ?? body.availableDays)
+            ? normalizeAvailableDays([].concat(body.available_days ?? body.availableDays).join(','))
+            : normalizeAvailableDays(body.available_days ?? body.availableDays))
+          : normalizeAvailableDays(existing.available_days);
+        const availableDays = days.length ? days.join(',') : normalizeAvailableDays(existing.available_days).join(',');
+        const startHour = body.start_hour !== undefined || body.startHour !== undefined
+          ? parseHour(body.start_hour ?? body.startHour, -1)
+          : getDoctorHours(existing).start;
+        const endHour = body.end_hour !== undefined || body.endHour !== undefined
+          ? parseHour(body.end_hour ?? body.endHour, -1)
+          : getDoctorHours(existing).end;
 
         const errors = [];
         if (name.length < 2) errors.push('Doctor name is required.');
@@ -609,13 +716,17 @@ const server = http.createServer(async (req, res) => {
         if (!experience) errors.push('Experience is required.');
         if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
         if (!timing) errors.push('Timing is required.');
+        if (hasDays && !days.length) errors.push('Please select at least one available day.');
+        if (startHour < 0 || startHour > 23) errors.push('Start hour must be between 0 and 23.');
+        if (endHour < 0 || endHour > 23) errors.push('End hour must be between 0 and 23.');
+        if (endHour < startHour) errors.push('End hour must be after start hour.');
         if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
 
         db.prepare(`
           UPDATE doctors
-          SET name = ?, specialization = ?, department = ?, experience = ?, qualification = ?, fee = ?, available_days = ?, available_time = ?, timing = ?
+          SET name = ?, specialization = ?, department = ?, experience = ?, qualification = ?, fee = ?, available_days = ?, available_time = ?, timing = ?, start_hour = ?, end_hour = ?
           WHERE id = ?
-        `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing, id);
+        `).run(name, department, department, experience, qualification, Math.round(fee), availableDays, timing, timing, startHour, endHour, id);
         const doctor = normalizeDoctor(db.prepare('SELECT * FROM doctors WHERE id = ?').get(id));
         return sendJson(res, 200, { ok: true, doctor });
       } catch (err) {

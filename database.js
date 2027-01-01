@@ -74,6 +74,23 @@ addDoctorColumn('qualification', "ALTER TABLE doctors ADD COLUMN qualification T
 addDoctorColumn('fee', "ALTER TABLE doctors ADD COLUMN fee INTEGER NOT NULL DEFAULT 0");
 addDoctorColumn('timing', "ALTER TABLE doctors ADD COLUMN timing TEXT");
 addDoctorColumn('is_active', "ALTER TABLE doctors ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1");
+addDoctorColumn('start_hour', "ALTER TABLE doctors ADD COLUMN start_hour INTEGER");
+addDoctorColumn('end_hour', "ALTER TABLE doctors ADD COLUMN end_hour INTEGER");
+
+const DEFAULT_AVAILABLE_DAYS = 'Mon,Tue,Wed,Thu,Fri,Sat';
+
+function canonicalAvailableDays(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const parts = raw.split(',').map((p) => p.trim());
+  const out = [];
+  for (const part of parts) {
+    if (!/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/i.test(part)) return null;
+    const day = part[0].toUpperCase() + part.slice(1).toLowerCase();
+    if (!out.includes(day)) out.push(day);
+  }
+  return out.length ? out.join(',') : null;
+}
 
 function backfillDoctorColumns() {
   db.exec(`
@@ -82,8 +99,18 @@ function backfillDoctorColumns() {
         timing = COALESCE(NULLIF(timing, ''), available_time),
         qualification = COALESCE(qualification, ''),
         is_active = COALESCE(is_active, 1),
-        fee = COALESCE(fee, 0)
+        fee = COALESCE(fee, 0),
+        start_hour = COALESCE(start_hour, 9),
+        end_hour = COALESCE(end_hour, 17)
   `);
+  // Existing rows with missing or legacy free-text days get the safe default.
+  const updateDays = db.prepare('UPDATE doctors SET available_days = ? WHERE id = ?');
+  for (const row of db.prepare('SELECT id, available_days FROM doctors').all()) {
+    const canonical = canonicalAvailableDays(row.available_days);
+    if (!canonical || canonical !== String(row.available_days).trim()) {
+      updateDays.run(canonical || DEFAULT_AVAILABLE_DAYS, row.id);
+    }
+  }
 }
 // Backfill new columns from existing data so nothing disappears.
 backfillDoctorColumns();
@@ -107,8 +134,8 @@ const SEED_DOCTORS = [
 const { count } = db.prepare('SELECT COUNT(*) AS count FROM doctors').get();
 if (count === 0) {
   const insertDoctor = db.prepare(`
-    INSERT INTO doctors (name, specialization, experience, available_days, available_time)
-    VALUES (@name, @specialization, @experience, @available_days, @available_time)
+    INSERT INTO doctors (name, specialization, experience, available_days, available_time, start_hour, end_hour)
+    VALUES (@name, @specialization, @experience, @available_days, @available_time, @start_hour, @end_hour)
   `);
   db.exec('BEGIN');
   try {

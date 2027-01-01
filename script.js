@@ -225,16 +225,40 @@
   };
 
   // ---------- Booking helpers ----------
-  const BOOKING_TIME_SLOTS = (() => {
-    const slots = [];
-    for (let minutes = 9 * 60; minutes <= 17 * 60; minutes += 30) {
-      const hour24 = Math.floor(minutes / 60);
-      const mins = minutes % 60;
-      const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-      slots.push(`${hour12}:${String(mins).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`);
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const formatHourLabel = (hour24) => {
+    const h = ((Number(hour24) % 24) + 24) % 24;
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+    return `${hour12}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+  };
+  const normalizeAvailableDays = (value) => {
+    const raw = String(value || '').trim();
+    if (!raw) return [];
+    const out = [];
+    const seen = new Set();
+    for (const part of raw.split(',')) {
+      const key = part.trim().slice(0, 3).toLowerCase();
+      const match = DAY_NAMES.find((d) => d.toLowerCase() === key);
+      if (match && !seen.has(match)) {
+        seen.add(match);
+        out.push(match);
+      }
     }
+    return out;
+  };
+  const availableDaysText = (value) => normalizeAvailableDays(value).join(', ') || 'Not set';
+  const buildTimeSlots = (startHour, endHour) => {
+    const slots = [];
+    for (let hour24 = startHour; hour24 <= endHour; hour24++) slots.push(formatHourLabel(hour24));
     return slots;
-  })();
+  };
+  const getDayNameForDate = (dateStr) => {
+    const [year, month, day] = String(dateStr || '').split('-').map(Number);
+    if (!year || !month || !day) return null;
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+    return DAY_NAMES[dt.getDay()];
+  };
 
   const DEPARTMENT_SPECIALIZATIONS = { 'Emergency': 'Emergency Care' };
 
@@ -251,7 +275,6 @@
       return 'Please choose a valid date.';
     }
     if (date < localDateString()) return 'Please choose today or a future date.';
-    if (parsed.getDay() === 0) return 'Sunday booking is not available. Please choose another day.';
     return null;
   }
 
@@ -301,24 +324,36 @@
 
     let doctors = [];
     let availabilitySeq = 0;
+    const availabilityMessage = qs('#availability-message');
+    const submitBtn = qs('#submit-btn', form);
+    const setAvailabilityMessage = (message, type = 'warning') => {
+      if (!availabilityMessage) return;
+      availabilityMessage.textContent = message || '';
+      availabilityMessage.className = 'availability-message ' + (message ? 'is-' + type : '');
+      availabilityMessage.hidden = !message;
+    };
+    const setSubmitDisabled = (disabled) => {
+      if (submitBtn) submitBtn.disabled = Boolean(disabled);
+    };
 
-    const renderTimeSlots = (booked = []) => {
+    const renderTimeSlots = (slots = [], booked = [], enabled = false) => {
       if (!time) return;
       const previous = time.value;
       time.innerHTML = '';
       const placeholder = document.createElement('option');
       placeholder.value = '';
-      placeholder.textContent = 'Select a time slot';
+      placeholder.textContent = enabled ? 'Select a time slot' : 'Select a doctor and date first';
       time.appendChild(placeholder);
-      BOOKING_TIME_SLOTS.forEach((slot) => {
+      slots.forEach((slot) => {
         const opt = document.createElement('option');
         const isBooked = booked.includes(slot);
         opt.value = slot;
-        opt.disabled = isBooked;
+        opt.disabled = !enabled || isBooked;
         opt.textContent = isBooked ? slot + ' (Booked)' : slot;
         time.appendChild(opt);
       });
-      if (!booked.includes(previous)) time.value = previous;
+      time.disabled = !enabled || !slots.length;
+      time.value = enabled && slots.includes(previous) && !booked.includes(previous) ? previous : '';
     };
 
     const refreshAvailability = async () => {
@@ -326,10 +361,27 @@
       const doctorId = doctor.value;
       const dateValue = date ? date.value.trim() : '';
       const seq = ++availabilitySeq;
-      if (!doctorId || !dateValue || validateBookingDate(dateValue)) {
-        renderTimeSlots([]);
+      const selectedDoctor = doctors.find((d) => String(d.id) === String(doctorId));
+
+      if (!doctorId || !selectedDoctor || !dateValue || validateBookingDate(dateValue)) {
+        setAvailabilityMessage('');
+        setSubmitDisabled(false);
+        renderTimeSlots([], [], false);
         return;
       }
+
+      const chosenDay = getDayNameForDate(dateValue);
+      const availableDays = normalizeAvailableDays(selectedDoctor.available_days);
+      if (chosenDay && !availableDays.includes(chosenDay)) {
+        const msg = `Doctor is not available on this day. Available days: ${availableDaysText(selectedDoctor.available_days)}`;
+        setAvailabilityMessage(msg);
+        setSubmitDisabled(true);
+        renderTimeSlots([], [], false);
+        return;
+      }
+
+      setAvailabilityMessage('');
+      setSubmitDisabled(false);
       try {
         const res = await fetch(
           '/api/booked-slots?doctorId=' + encodeURIComponent(doctorId) + '&date=' + encodeURIComponent(dateValue),
@@ -337,9 +389,27 @@
         );
         const data = await res.json();
         if (seq !== availabilitySeq) return;
-        renderTimeSlots(res.ok && Array.isArray(data.booked) ? data.booked : []);
+        if (!res.ok || !data.ok) {
+          setAvailabilityMessage((data && data.error) || 'Unable to load time slots.', 'error');
+          setSubmitDisabled(true);
+          renderTimeSlots([], [], false);
+          return;
+        }
+        if (data.available === false) {
+          const msg = `Doctor is not available on this day. Available days: ${data.availableDaysText || availableDaysText(selectedDoctor.available_days)}`;
+          setAvailabilityMessage(msg);
+          setSubmitDisabled(true);
+          renderTimeSlots([], [], false);
+          return;
+        }
+        const slots = Array.isArray(data.slots) ? data.slots : [];
+        renderTimeSlots(slots, Array.isArray(data.booked) ? data.booked : [], true);
       } catch {
-        if (seq === availabilitySeq) renderTimeSlots([]);
+        if (seq === availabilitySeq) {
+          setAvailabilityMessage('Unable to load time slots. Please try again.', 'error');
+          setSubmitDisabled(true);
+          renderTimeSlots([], [], false);
+        }
       }
     };
 
@@ -355,7 +425,7 @@
       list.forEach((d) => {
         const opt = document.createElement('option');
         opt.value = String(d.id);
-        opt.textContent = d.name + ' — ' + d.experience;
+        opt.textContent = d.name + ' — ' + d.experience + ' (' + availableDaysText(d.available_days) + ')';
         doctor.appendChild(opt);
       });
       doctor.disabled = !list.length;
@@ -363,7 +433,9 @@
     };
 
     const loadDoctors = async () => {
-      renderTimeSlots([]);
+      setAvailabilityMessage('');
+      setSubmitDisabled(false);
+      renderTimeSlots([], [], false);
       try {
         const res = await fetch('/api/doctors', { credentials: 'same-origin' });
         const data = await res.json();
@@ -384,8 +456,14 @@
     loadDoctors();
 
     // Expose the refresh function for the form after a booking is made.
+    form._getDoctors = () => doctors;
     form._refreshBookingSlots = refreshAvailability;
-    form._resetBookingSelectors = () => { populateDoctors(); renderTimeSlots([]); };
+    form._resetBookingSelectors = () => {
+      populateDoctors();
+      setAvailabilityMessage('');
+      setSubmitDisabled(false);
+      renderTimeSlots([], [], false);
+    };
   }
 
   // ---------- Appointment form ----------
@@ -399,9 +477,11 @@
     const btnText = submitBtn ? qs('.btn-text', submitBtn) : null;
     const defaultBtnText = btnText ? btnText.textContent : 'Request Appointment';
 
+    let disabledBeforeLoad = false;
     const setLoading = (loading) => {
       if (!submitBtn) return;
-      submitBtn.disabled = loading;
+      if (loading) disabledBeforeLoad = submitBtn.disabled;
+      submitBtn.disabled = loading ? true : disabledBeforeLoad;
       submitBtn.classList.toggle('is-loading', loading);
       if (btnText) btnText.textContent = loading ? 'Sending...' : defaultBtnText;
     };
@@ -440,6 +520,13 @@
       if (isBookingForm) {
         if (!doctor) errors.doctor = 'Please select a doctor.';
         if (!time) errors.time = 'Please select a time slot.';
+        if (doctor && date && !errors.date) {
+          const selectedDoctor = (typeof form._getDoctors === 'function' ? form._getDoctors() : []).find((d) => String(d.id) === String(doctor));
+          const chosenDay = getDayNameForDate(date);
+          if (selectedDoctor && chosenDay && !normalizeAvailableDays(selectedDoctor.available_days).includes(chosenDay)) {
+            errors.date = `Doctor is not available on this day. Available days: ${availableDaysText(selectedDoctor.available_days)}`;
+          }
+        }
       }
 
       const errorKeys = Object.keys(errors);
@@ -475,21 +562,18 @@
             return;
           }
           setStatus(statusEl, errorMessage, 'error');
-          if (isBookingForm && form._refreshBookingSlots) form._refreshBookingSlots();
           return;
         }
 
         setStatus(statusEl, data.message, 'success');
         form.reset();
         clearFieldErrors(form);
-        if (isBookingForm) {
-          if (form._resetBookingSelectors) form._resetBookingSelectors();
-          if (form._refreshBookingSlots) form._refreshBookingSlots();
-        }
+        if (isBookingForm && form._resetBookingSelectors) form._resetBookingSelectors();
       } catch (err) {
         setStatus(statusEl, err.message || 'Unable to reach the server.', 'error');
       } finally {
         setLoading(false);
+        if (isBookingForm && form._refreshBookingSlots) form._refreshBookingSlots();
       }
     });
   }
@@ -630,6 +714,7 @@
               '<p><strong>Department:</strong> ' + esc(dept) + '</p>' +
               '<p><strong>Experience:</strong> ' + esc(exp) + '</p>' +
               '<p><strong>Available Days:</strong> ' + esc(days) + '</p>' +
+              '<p><strong>Available Hours:</strong> ' + esc(formatHourLabel(d.start_hour)) + ' - ' + esc(formatHourLabel(d.end_hour)) + ' (one slot per hour)</p>' +
               (timing ? '<p><strong>Timing:</strong> ' + esc(timing) + '</p>' : '') +
               (fee > 0 ? '<p><strong>Fee:</strong> $' + esc(String(fee)) + '</p>' : '') +
             '</div>' +
