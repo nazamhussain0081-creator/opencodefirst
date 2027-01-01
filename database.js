@@ -36,7 +36,19 @@ db.exec(`
     doctor_id INTEGER REFERENCES doctors(id),
     date TEXT NOT NULL,
     time TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled', 'completed')),
+    patient_name TEXT,
+    patient_phone TEXT,
+    booking_type TEXT NOT NULL DEFAULT 'Online',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS prescriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    appointment_id INTEGER NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE CASCADE,
+    medicine TEXT NOT NULL,
+    dosage TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -52,12 +64,66 @@ db.exec(`
     WHERE status != 'cancelled';
 `);
 
-// Safe migration: add role column for older databases that don't have it yet.
+// Safe migration: allow 'completed' status in older databases that have the 3-status CHECK.
+const appointmentsTable = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'appointments'").get();
+if (appointmentsTable && !String(appointmentsTable.sql).includes("'completed'")) {
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    db.exec(`
+      CREATE TABLE appointments_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id INTEGER REFERENCES users(id),
+        doctor_id INTEGER REFERENCES doctors(id),
+        date TEXT NOT NULL,
+        time TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled', 'completed')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO appointments_new (id, patient_id, doctor_id, date, time, status, created_at)
+        SELECT id, patient_id, doctor_id, date, time, status, created_at FROM appointments;
+      DROP TABLE appointments;
+      ALTER TABLE appointments_new RENAME TO appointments;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_slot
+        ON appointments (doctor_id, date, time)
+        WHERE status != 'cancelled';
+    `);
+    db.exec('COMMIT');
+    console.log('[Database] Migrated appointments.status CHECK to include completed');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+}
+
+// Safe migration: add manual/walk-in booking columns to older databases.
+const appointmentColumns = new Set(db.prepare('PRAGMA table_info(appointments)').all().map((c) => c.name));
+if (!appointmentColumns.has('patient_name')) {
+  db.exec('ALTER TABLE appointments ADD COLUMN patient_name TEXT');
+  console.log('[Database] Added missing appointments.patient_name column');
+}
+if (!appointmentColumns.has('patient_phone')) {
+  db.exec('ALTER TABLE appointments ADD COLUMN patient_phone TEXT');
+  console.log('[Database] Added missing appointments.patient_phone column');
+}
+if (!appointmentColumns.has('booking_type')) {
+  db.exec("ALTER TABLE appointments ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'Online'");
+  console.log('[Database] Added missing appointments.booking_type column');
+}
+db.exec("UPDATE appointments SET booking_type = 'Online' WHERE booking_type IS NULL OR booking_type = ''");
+
+// Safe migration: add role and doctor_id columns for older databases.
 const userColumns = db.prepare("PRAGMA table_info(users)").all();
 const hasRoleColumn = userColumns.some((col) => col.name === 'role');
 if (!hasRoleColumn) {
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'patient'");
   console.log('[Database] Added missing users.role column (default: patient)');
+}
+if (!userColumns.some((col) => col.name === 'doctor_id')) {
+  db.exec('ALTER TABLE users ADD COLUMN doctor_id INTEGER REFERENCES doctors(id)');
+  console.log('[Database] Added missing users.doctor_id column');
 }
 
 // Safe migration: extend doctors table for admin management (keeps existing columns/data).
@@ -92,11 +158,24 @@ function canonicalAvailableDays(value) {
   return out.length ? out.join(',') : null;
 }
 
+const formatHourLabel = (hour24) => {
+  const h = ((Number(hour24) % 24) + 24) % 24;
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:00 ${h >= 12 ? 'PM' : 'AM'}`;
+};
+
+function buildTimingText(days, startHour, endHour) {
+  const dayPart = days || DEFAULT_AVAILABLE_DAYS;
+  const start = Number.isInteger(Number(startHour)) ? Number(startHour) : 9;
+  let end = Number.isInteger(Number(endHour)) ? Number(endHour) : 17;
+  if (end < start) end = start;
+  return `${dayPart.replace(/,/g, ', ')} · ${formatHourLabel(start)} - ${formatHourLabel(end)}`;
+}
+
 function backfillDoctorColumns() {
   db.exec(`
     UPDATE doctors
     SET department = COALESCE(NULLIF(department, ''), specialization),
-        timing = COALESCE(NULLIF(timing, ''), available_time),
         qualification = COALESCE(qualification, ''),
         is_active = COALESCE(is_active, 1),
         fee = COALESCE(fee, 0),
@@ -104,12 +183,16 @@ function backfillDoctorColumns() {
         end_hour = COALESCE(end_hour, 17)
   `);
   // Existing rows with missing or legacy free-text days get the safe default.
-  const updateDays = db.prepare('UPDATE doctors SET available_days = ? WHERE id = ?');
-  for (const row of db.prepare('SELECT id, available_days FROM doctors').all()) {
+  const updateDoctor = db.prepare(`
+    UPDATE doctors
+    SET available_days = ?, timing = ?, available_time = ?
+    WHERE id = ?
+  `);
+  for (const row of db.prepare('SELECT id, available_days, start_hour, end_hour FROM doctors').all()) {
     const canonical = canonicalAvailableDays(row.available_days);
-    if (!canonical || canonical !== String(row.available_days).trim()) {
-      updateDays.run(canonical || DEFAULT_AVAILABLE_DAYS, row.id);
-    }
+    const days = canonical || DEFAULT_AVAILABLE_DAYS;
+    const timing = buildTimingText(days, row.start_hour, row.end_hour);
+    updateDoctor.run(days, timing, timing, row.id);
   }
 }
 // Backfill new columns from existing data so nothing disappears.

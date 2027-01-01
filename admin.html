@@ -67,17 +67,98 @@
       <div class="admin-layout">
         <div class="admin-stats-grid reveal">
           <div class="admin-stat-card">
-            <span class="admin-stat-label">Total Appointments</span>
-            <span class="admin-stat-value" id="stat-total">0</span>
+            <span class="admin-stat-label">Total Doctors</span>
+            <span class="admin-stat-value" id="stat-total-doctors">0</span>
+          </div>
+          <div class="admin-stat-card">
+            <span class="admin-stat-label">Total Patients</span>
+            <span class="admin-stat-value" id="stat-total-patients">0</span>
           </div>
           <div class="admin-stat-card is-today">
             <span class="admin-stat-label">Today's Appointments</span>
             <span class="admin-stat-value" id="stat-today">0</span>
           </div>
           <div class="admin-stat-card is-pending">
-            <span class="admin-stat-label">Pending</span>
+            <span class="admin-stat-label">Pending Appointments</span>
             <span class="admin-stat-value" id="stat-pending">0</span>
           </div>
+          <div class="admin-stat-card is-cancelled">
+            <span class="admin-stat-label">Cancelled Today</span>
+            <span class="admin-stat-value" id="stat-cancelled-today">0</span>
+          </div>
+        </div>
+
+        <div class="admin-panel-card reveal" style="margin-bottom: 28px;">
+          <div class="admin-panel-top">
+            <div>
+              <h2>Today's Appointments</h2>
+              <p id="today-subtitle">Loading today's appointments...</p>
+            </div>
+          </div>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table admin-today-table">
+              <thead>
+                <tr>
+                  <th>Token</th>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="today-appointments-body">
+                <tr class="admin-empty-row"><td colspan="5">Loading today's appointments...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="admin-panel-card reveal" style="margin-bottom: 28px;">
+          <div class="admin-panel-top">
+            <div>
+              <h2>Book Manual Appointment</h2>
+              <p>Walk-in booking for patients without an account. Slots follow the doctor's availability.</p>
+            </div>
+          </div>
+          <form id="manual-booking-form" class="admin-manual-form" novalidate>
+            <div class="admin-manual-form-grid">
+              <div class="form-group">
+                <label for="manual-patient-name">Patient Name *</label>
+                <input type="text" id="manual-patient-name" name="patient_name" placeholder="e.g. Jane Doe" required>
+              </div>
+              <div class="form-group">
+                <label for="manual-patient-phone">Phone Number *</label>
+                <input type="text" id="manual-patient-phone" name="patient_phone" placeholder="e.g. 555-123-4567" required>
+              </div>
+              <div class="form-group">
+                <label for="manual-doctor">Doctor *</label>
+                <select id="manual-doctor" name="doctor_id" required>
+                  <option value="">Select doctor</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="manual-date">Date *</label>
+                <input type="date" id="manual-date" name="date" required>
+              </div>
+              <div class="form-group">
+                <label for="manual-time">Time Slot *</label>
+                <select id="manual-time" name="time" required disabled>
+                  <option value="">Select doctor and date first</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="manual-status">Status *</label>
+                <select id="manual-status" name="status">
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                </select>
+              </div>
+            </div>
+            <p id="manual-availability-msg" class="availability-message" hidden></p>
+            <div id="manual-feedback" class="form-status" role="status" aria-live="polite" hidden></div>
+            <button type="submit" class="btn btn-primary" id="manual-book-btn">Book Manual Appointment</button>
+          </form>
         </div>
 
         <div class="admin-panel-card reveal">
@@ -86,14 +167,20 @@
               <h2>All appointments</h2>
               <p id="admin-subtitle">Loading appointments...</p>
             </div>
-            <div class="admin-filter-wrap">
-              <label for="status-filter">Filter by status</label>
-              <select id="status-filter">
-                <option value="all">All</option>
-                <option value="pending">Pending</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
+            <div class="admin-filter-controls">
+              <div class="admin-filter-wrap">
+                <label for="appointment-search-input">Search appointments</label>
+                <input type="search" id="appointment-search-input" placeholder="ID, patient or doctor" autocomplete="off">
+              </div>
+              <div class="admin-filter-wrap">
+                <label for="status-filter">Filter by status</label>
+                <select id="status-filter">
+                  <option value="all">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -125,6 +212,10 @@
             <div>
               <h2>Doctors</h2>
               <p id="admin-doctors-subtitle">Manage doctors shown on the website and booking form.</p>
+            </div>
+            <div class="admin-filter-wrap">
+              <label for="doctor-search-input">Search doctors</label>
+              <input type="search" id="doctor-search-input" placeholder="Name, department or ID" autocomplete="off">
             </div>
           </div>
 
@@ -162,10 +253,6 @@
                   <label for="doc-fee">Fee (USD) *</label>
                   <input type="number" id="doc-fee" name="fee" min="0" step="1" placeholder="100" required>
                 </div>
-                <div class="form-group">
-                  <label for="doc-timing">Timing *</label>
-                  <input type="text" id="doc-timing" name="timing" placeholder="Mon-Fri 9:00 AM - 5:00 PM" required>
-                </div>
                 <div class="form-group admin-doctor-days">
                   <label>Available Days *</label>
                   <div class="admin-day-checkboxes">
@@ -194,7 +281,7 @@
           </div>
 
           <div class="admin-table-wrap">
-            <table class="admin-table">
+            <table class="admin-table admin-doctors-table">
               <thead>
                 <tr>
                   <th>ID</th>
@@ -203,7 +290,6 @@
                   <th>Qualification</th>
                   <th>Experience</th>
                   <th>Fee</th>
-                  <th>Timing</th>
                   <th>Available Days</th>
                   <th>Hours</th>
                   <th>Status</th>
@@ -211,7 +297,7 @@
                 </tr>
               </thead>
               <tbody id="admin-doctors-body">
-                <tr class="admin-empty-row"><td colspan="11">Loading doctors...</td></tr>
+                <tr class="admin-empty-row"><td colspan="10">Loading doctors...</td></tr>
               </tbody>
             </table>
           </div>
@@ -219,6 +305,64 @@
       </div>
     </div>
   </section>
+
+  <!-- Prescription Modal -->
+  <div id="prescription-modal" class="admin-modal" hidden>
+    <div class="admin-modal-backdrop" data-rx-close></div>
+    <div class="admin-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
+      <div class="admin-modal-header">
+        <h3 id="rx-modal-title">Add Prescription</h3>
+        <p id="rx-modal-subtitle"></p>
+        <button type="button" class="admin-modal-close" data-rx-close aria-label="Close">&times;</button>
+      </div>
+      <form id="prescription-form" novalidate>
+        <div class="form-group">
+          <label for="rx-medicine">Medicine *</label>
+          <input type="text" id="rx-medicine" name="medicine" placeholder="e.g. Paracetamol 500mg" required>
+        </div>
+        <div class="form-group">
+          <label for="rx-dosage">Dosage</label>
+          <input type="text" id="rx-dosage" name="dosage" placeholder="e.g. 1 tablet twice daily after meals">
+        </div>
+        <div class="form-group">
+          <label for="rx-notes">Notes</label>
+          <textarea id="rx-notes" name="notes" rows="3" placeholder="Additional instructions"></textarea>
+        </div>
+        <div id="rx-feedback" class="form-status" role="status" aria-live="polite" hidden></div>
+        <div class="admin-modal-actions">
+          <button type="button" class="btn btn-secondary" data-rx-close>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="rx-save-btn">Save Prescription</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Doctor Login Modal -->
+  <div id="doctor-login-modal" class="admin-modal" hidden>
+    <div class="admin-modal-backdrop" data-doclogin-close></div>
+    <div class="admin-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="doclogin-modal-title">
+      <div class="admin-modal-header">
+        <h3 id="doclogin-modal-title">Create Doctor Login</h3>
+        <p id="doclogin-modal-subtitle"></p>
+        <button type="button" class="admin-modal-close" data-doclogin-close aria-label="Close">&times;</button>
+      </div>
+      <form id="doctor-login-form" novalidate>
+        <div class="form-group">
+          <label for="doclogin-username">Username *</label>
+          <input type="text" id="doclogin-username" name="username" placeholder="e.g. dr.smith (email or username)" autocomplete="off" required>
+        </div>
+        <div class="form-group">
+          <label for="doclogin-password">Password *</label>
+          <input type="password" id="doclogin-password" name="password" placeholder="At least 8 characters" autocomplete="new-password" required>
+        </div>
+        <div id="doclogin-feedback" class="form-status" role="status" aria-live="polite" hidden></div>
+        <div class="admin-modal-actions">
+          <button type="button" class="btn btn-secondary" data-doclogin-close>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="doclogin-save-btn">Create Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Footer -->
   <footer class="site-footer">
@@ -289,9 +433,14 @@
       var subtitle = document.getElementById('admin-subtitle');
       var feedback = document.getElementById('admin-feedback');
       var filter = document.getElementById('status-filter');
-      var statTotal = document.getElementById('stat-total');
+      var appointmentSearch = document.getElementById('appointment-search-input');
+      var statTotalDoctors = document.getElementById('stat-total-doctors');
+      var statTotalPatients = document.getElementById('stat-total-patients');
       var statToday = document.getElementById('stat-today');
       var statPending = document.getElementById('stat-pending');
+      var statCancelledToday = document.getElementById('stat-cancelled-today');
+      var todayBody = document.getElementById('today-appointments-body');
+      var todaySubtitle = document.getElementById('today-subtitle');
       var allAppointments = [];
 
       function showFeedback(message, type) {
@@ -327,36 +476,117 @@
         var s = String(status || '').toLowerCase();
         if (s === 'confirmed') return 'is-confirmed';
         if (s === 'cancelled') return 'is-cancelled';
+        if (s === 'completed') return 'is-completed';
         return 'is-pending';
+      }
+
+      function timeToMinutes(timeStr) {
+        var m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!m) return 24 * 60;
+        var h = Number(m[1]) % 12;
+        if (m[3].toUpperCase() === 'PM') h += 12;
+        return h * 60 + Number(m[2]);
+      }
+
+      function bookingTypeTag(type) {
+        var manual = String(type || '').toLowerCase() === 'manual';
+        return '<span class="booking-type-tag ' + (manual ? 'is-manual' : 'is-online') + '">' + (manual ? 'Manual' : 'Online') + '</span>';
       }
 
       function renderStats(list) {
         var today = localDateString();
         var pending = 0;
         var todayCount = 0;
+        var cancelledToday = 0;
         list.forEach(function (a) {
-          if (String(a.status).toLowerCase() === 'pending') pending += 1;
-          if (a.date === today) todayCount += 1;
+          var status = String(a.status || '').toLowerCase();
+          if (status === 'pending') pending += 1;
+          if (a.date === today) {
+            if (status !== 'cancelled') todayCount += 1;
+            else cancelledToday += 1;
+          }
         });
-        statTotal.textContent = String(list.length);
-        statToday.textContent = String(todayCount);
-        statPending.textContent = String(pending);
+        if (statToday) statToday.textContent = String(todayCount);
+        if (statPending) statPending.textContent = String(pending);
+        if (statCancelledToday) statCancelledToday.textContent = String(cancelledToday);
+      }
+
+      function renderTodayAppointments() {
+        if (!todayBody) return;
+        var today = localDateString();
+        var list = allAppointments
+          .filter(function (a) {
+            return a.date === today && String(a.status || '').toLowerCase() !== 'cancelled';
+          })
+          .sort(function (a, b) {
+            return timeToMinutes(a.time) - timeToMinutes(b.time) || Number(a.id) - Number(b.id);
+          });
+
+        if (todaySubtitle) {
+          todaySubtitle.textContent = list.length
+            ? 'Showing ' + list.length + ' appointment' + (list.length === 1 ? '' : 's') + ' scheduled for today (' + formatDate(today) + '), sorted by time.'
+            : 'No appointments today';
+        }
+
+        if (!list.length) {
+          todayBody.innerHTML = '<tr class="admin-empty-row"><td colspan="5">No appointments today</td></tr>';
+          return;
+        }
+
+        todayBody.innerHTML = list.map(function (appt) {
+          var status = String(appt.status || 'pending').toLowerCase();
+          return (
+            '<tr data-appt-id="' + escapeHtml(appt.id) + '">' +
+              '<td>#' + escapeHtml(appt.id) + '</td>' +
+              '<td>' +
+                '<span class="admin-patient-name">' + escapeHtml(appt.patient_name || 'Unknown patient') + ' ' + bookingTypeTag(appt.booking_type) + '</span>' +
+                '<span class="admin-patient-phone">' + escapeHtml(appt.patient_phone || '-') + '</span>' +
+              '</td>' +
+              '<td>' + escapeHtml(appt.doctor_name || '-') + '</td>' +
+              '<td>' + escapeHtml(appt.time || '-') + '</td>' +
+              '<td><span class="appt-status ' + statusClass(status) + '">' + escapeHtml(status) + '</span></td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      async function loadStats() {
+        try {
+          var res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+          if (res.status === 401) {
+            window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin to access the admin panel.');
+            return;
+          }
+          if (res.status === 403) { window.location.href = 'index.html'; return; }
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok || !data.ok) return;
+          if (statTotalDoctors) statTotalDoctors.textContent = String(data.totalDoctors || 0);
+          if (statTotalPatients) statTotalPatients.textContent = String(data.totalPatients || 0);
+          if (statToday) statToday.textContent = String(data.todayAppointments || 0);
+          if (statPending) statPending.textContent = String(data.pendingAppointments || 0);
+          if (statCancelledToday) statCancelledToday.textContent = String(data.cancelledToday || 0);
+        } catch (e) { /* keep current values */ }
       }
 
       function getFiltered() {
-        var value = filter ? filter.value : 'all';
-        if (value === 'all') return allAppointments.slice();
+        var value = (filter && filter.value) ? filter.value : 'all';
+        var term = appointmentSearch ? appointmentSearch.value.trim().toLowerCase() : '';
         return allAppointments.filter(function (a) {
-          return String(a.status || '').toLowerCase() === value;
+          if (value !== 'all' && String(a.status || '').toLowerCase() !== value) return false;
+          if (!term) return true;
+          var id = String(a.id == null ? '' : a.id);
+          var haystack = [id, '#' + id, a.patient_name, a.patient_phone, a.doctor_name].join(' ').toLowerCase();
+          return haystack.indexOf(term) !== -1;
         });
       }
 
       function renderTable() {
         var list = getFiltered();
         renderStats(allAppointments);
+        renderTodayAppointments();
 
         if (!list.length) {
-          var msg = allAppointments.length ? 'No appointments match this filter.' : 'No appointments found.';
+          var msg = allAppointments.length ? 'No results found' : 'No appointments found.';
           tbody.innerHTML = '<tr class="admin-empty-row"><td colspan="8">' + escapeHtml(msg) + '</td></tr>';
           subtitle.textContent = 'Showing 0 of ' + allAppointments.length + ' appointments.';
           return;
@@ -370,19 +600,19 @@
           var isCancelled = status === 'cancelled';
           var patientName = appt.patient_name || 'Unknown patient';
           var patientPhone = appt.patient_phone || '-';
-          var actionsHtml = isCancelled
-            ? '<span class="admin-patient-phone">-</span>'
-            : '<div class="admin-actions">' +
-                (!isConfirmed ? '<button type="button" class="btn-admin-action btn-admin-confirm" data-status-action="confirmed" data-id="' + escapeHtml(appt.id) + '">Confirm</button>' : '') +
-                '<button type="button" class="btn-admin-action btn-admin-cancel" data-status-action="cancelled" data-id="' + escapeHtml(appt.id) + '">Cancel</button>' +
-              '</div>';
+          var patientCell = '<span class="admin-patient-name">' + escapeHtml(patientName) + ' ' + bookingTypeTag(appt.booking_type) + '</span>' +
+            '<span class="admin-patient-phone">' + escapeHtml(patientPhone) + '</span>';
+          var hasPrescription = Boolean(appt.prescription);
+          var actionsHtml = '<div class="admin-actions">' +
+            (isCancelled ? '' : (!isConfirmed ? '<button type="button" class="btn-admin-action btn-admin-confirm" data-status-action="confirmed" data-id="' + escapeHtml(appt.id) + '">Confirm</button>' : '')) +
+            (isCancelled ? '' : '<button type="button" class="btn-admin-action btn-admin-cancel" data-status-action="cancelled" data-id="' + escapeHtml(appt.id) + '">Cancel</button>') +
+            '<button type="button" class="btn-admin-action btn-admin-rx" data-rx-open="' + escapeHtml(appt.id) + '">Add Prescription</button>' +
+            (hasPrescription ? '<span class="admin-rx-tag" title="Prescription saved">Rx</span>' : '') +
+          '</div>';
           return (
             '<tr data-appt-id="' + escapeHtml(appt.id) + '">' +
               '<td>#' + escapeHtml(appt.id) + '</td>' +
-              '<td>' +
-                '<span class="admin-patient-name">' + escapeHtml(patientName) + '</span>' +
-                '<span class="admin-patient-phone">' + escapeHtml(patientPhone) + '</span>' +
-              '</td>' +
+              '<td>' + patientCell + '</td>' +
               '<td>' + escapeHtml(appt.doctor_name || '-') + '</td>' +
               '<td>' + escapeHtml(appt.department || '-') + '</td>' +
               '<td>' + escapeHtml(formatDate(appt.date)) + '</td>' +
@@ -452,6 +682,8 @@
           if (updated) updated.status = nextStatus;
           showFeedback('Appointment #' + id + ' marked as ' + nextStatus + '.', 'success');
           renderTable();
+          loadStats();
+          loadManualSlots();
         } catch (err) {
           showFeedback(err.message || 'Could not update appointment status.', 'error');
           buttons.forEach(function (b) { b.disabled = false; });
@@ -470,9 +702,120 @@
           renderTable();
         });
       }
+      if (appointmentSearch) {
+        appointmentSearch.addEventListener('input', renderTable);
+      }
+
+      // ---------- Prescriptions (admin) ----------
+      var rxModal = document.getElementById('prescription-modal');
+      var rxForm = document.getElementById('prescription-form');
+      var rxSubtitle = document.getElementById('rx-modal-subtitle');
+      var rxMedicine = document.getElementById('rx-medicine');
+      var rxDosage = document.getElementById('rx-dosage');
+      var rxNotes = document.getElementById('rx-notes');
+      var rxFeedback = document.getElementById('rx-feedback');
+      var rxSaveBtn = document.getElementById('rx-save-btn');
+      var rxAppointmentId = null;
+
+      function showRxFeedback(message, type) {
+        if (!rxFeedback) return;
+        rxFeedback.textContent = message || '';
+        rxFeedback.className = 'form-status ' + (type ? 'is-' + type : '');
+        rxFeedback.hidden = !message;
+      }
+
+      function openPrescriptionModal(id) {
+        var appt = allAppointments.find(function (a) { return String(a.id) === String(id); });
+        if (!appt || !rxModal) return;
+        rxAppointmentId = Number(id);
+        var rx = appt.prescription || {};
+        if (rxSubtitle) {
+          rxSubtitle.textContent = 'Appointment #' + appt.id + ' · ' + (appt.patient_name || 'Unknown patient') + ' · ' + (appt.doctor_name || '-');
+        }
+        if (rxMedicine) rxMedicine.value = rx.medicine || '';
+        if (rxDosage) rxDosage.value = rx.dosage || '';
+        if (rxNotes) rxNotes.value = rx.notes || '';
+        showRxFeedback('', '');
+        rxModal.hidden = false;
+        if (rxMedicine) rxMedicine.focus();
+      }
+
+      function closePrescriptionModal() {
+        if (!rxModal) return;
+        rxModal.hidden = true;
+        rxAppointmentId = null;
+      }
+
+      if (rxModal) {
+        rxModal.addEventListener('click', function (e) {
+          if (e.target && e.target.closest('[data-rx-close]')) closePrescriptionModal();
+        });
+      }
+
+      if (rxForm) {
+        rxForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!rxAppointmentId) return;
+          var medicine = rxMedicine ? rxMedicine.value.trim() : '';
+          if (!medicine) {
+            showRxFeedback('Medicine is required.', 'error');
+            return;
+          }
+          if (rxSaveBtn) { rxSaveBtn.disabled = true; rxSaveBtn.textContent = 'Saving...'; }
+          showRxFeedback('', '');
+          try {
+            var res = await fetch('/api/admin/prescriptions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                appointment_id: rxAppointmentId,
+                medicine: medicine,
+                dosage: rxDosage ? rxDosage.value.trim() : '',
+                notes: rxNotes ? rxNotes.value.trim() : ''
+              })
+            });
+            if (res.status === 401) {
+              window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin to access the admin panel.');
+              return;
+            }
+            if (res.status === 403) { window.location.href = 'index.html'; return; }
+            var data = await res.json().catch(function () { return {}; });
+            if (!res.ok || !data.ok) {
+              throw new Error((data && (data.error || (data.errors && data.errors[0]))) || 'Could not save prescription.');
+            }
+            var updated = allAppointments.find(function (a) { return Number(a.id) === rxAppointmentId; });
+            if (updated) {
+              updated.prescription = data.prescription;
+              updated.status = 'completed';
+            }
+            closePrescriptionModal();
+            showFeedback('Prescription saved for appointment #' + rxAppointmentId + '.', 'success');
+            renderTable();
+            loadStats();
+          } catch (err) {
+            showRxFeedback(err.message || 'Could not save prescription.', 'error');
+          } finally {
+            if (rxSaveBtn) { rxSaveBtn.disabled = false; rxSaveBtn.textContent = 'Save Prescription'; }
+          }
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-rx-open]');
+        if (!btn) return;
+        openPrescriptionModal(btn.getAttribute('data-rx-open'));
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (rxModal && !rxModal.hidden) closePrescriptionModal();
+        if (docLoginModal && !docLoginModal.hidden) closeDoctorLoginModal();
+      });
 
       // ---------- Doctors management (admin) ----------
       var doctorsBody = document.getElementById('admin-doctors-body');
+      var doctorSearch = document.getElementById('doctor-search-input');
+      var allDoctors = [];
       var doctorFeedback = document.getElementById('doctor-feedback');
       var doctorSubtitle = document.getElementById('admin-doctors-subtitle');
       var addDoctorForm = document.getElementById('add-doctor-form');
@@ -523,31 +866,51 @@
         doctorFeedback.hidden = !message;
       }
 
-      function renderDoctors(doctors) {
+      function getFilteredDoctors() {
+        var term = doctorSearch ? doctorSearch.value.trim().toLowerCase() : '';
+        if (!term) return allDoctors.slice();
+        return allDoctors.filter(function (doc) {
+          var id = String(doc.id == null ? '' : doc.id);
+          var haystack = [
+            id,
+            '#' + id,
+            doc.name,
+            doc.department || doc.specialization
+          ].join(' ').toLowerCase();
+          return haystack.indexOf(term) !== -1;
+        });
+      }
+
+      function renderDoctors() {
         if (!doctorsBody) return;
+        var doctors = getFilteredDoctors();
+        var activeCount = allDoctors.filter(function (d) { return Number(d.is_active) === 1; }).length;
+
         if (!doctors.length) {
-          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="11">No doctors found.</td></tr>';
-          if (doctorSubtitle) doctorSubtitle.textContent = 'No doctors in the system yet.';
+          var msg = allDoctors.length ? 'No results found' : 'No doctors found.';
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="10">' + escapeHtml(msg) + '</td></tr>';
+          if (doctorSubtitle) doctorSubtitle.textContent = 'Showing 0 of ' + allDoctors.length + ' doctors (' + activeCount + ' active).';
           return;
         }
-        var activeCount = doctors.filter(function (d) { return Number(d.is_active) === 1; }).length;
-        if (doctorSubtitle) doctorSubtitle.textContent = 'Managing ' + doctors.length + ' doctors (' + activeCount + ' active). Deactivated doctors are hidden from booking but kept for appointment history.';
+
+        if (doctorSubtitle) {
+          doctorSubtitle.textContent = 'Showing ' + doctors.length + ' of ' + allDoctors.length + ' doctors (' + activeCount + ' active). Deactivated doctors are hidden from booking but kept for appointment history.';
+        }
 
         doctorsBody.innerHTML = doctors.map(function (doc) {
           var active = Number(doc.is_active) === 1;
           var feeVal = Number(doc.fee || 0);
-          var timingVal = doc.timing || doc.available_time || '';
-          var daysVal = doc.available_days || 'Mon - Sat';
+          var daysVal = doc.available_days || 'Mon,Tue,Wed,Thu,Fri,Sat';
           var startHour = Number(doc.start_hour != null ? doc.start_hour : 9);
           var endHour = Number(doc.end_hour != null ? doc.end_hour : 17);
           var hoursHtml = '<div class="admin-inline-hours">' +
-            '<select class="admin-inline-input" data-doc-start-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
+            '<select class="admin-inline-input admin-hour-select" data-doc-start-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
               Array.from({ length: 24 }, function (_, h) {
                 return '<option value="' + h + '"' + (h === startHour ? ' selected' : '') + '>' + formatHour(h) + '</option>';
               }).join('') +
             '</select>' +
             '<span>to</span>' +
-            '<select class="admin-inline-input" data-doc-end-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
+            '<select class="admin-inline-input admin-hour-select" data-doc-end-hour="' + escapeHtml(doc.id) + '" ' + (!active ? 'disabled' : '') + '>' +
               Array.from({ length: 24 }, function (_, h) {
                 return '<option value="' + h + '"' + (h === endHour ? ' selected' : '') + '>' + formatHour(h) + '</option>';
               }).join('') +
@@ -560,15 +923,17 @@
               '<td>' + escapeHtml(doc.department || doc.specialization || '-') + '</td>' +
               '<td>' + escapeHtml(doc.qualification || '-') + '</td>' +
               '<td>' + escapeHtml(doc.experience || '-') + '</td>' +
-              '<td><input type="number" min="0" step="1" class="admin-inline-input" data-doc-fee="' + escapeHtml(doc.id) + '" value="' + escapeHtml(feeVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
-              '<td><input type="text" class="admin-inline-input" data-doc-timing="' + escapeHtml(doc.id) + '" value="' + escapeHtml(timingVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
-              '<td><input type="text" class="admin-inline-input" data-doc-days="' + escapeHtml(doc.id) + '" value="' + escapeHtml(daysVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td><input type="number" min="0" step="1" class="admin-inline-input admin-fee-input" data-doc-fee="' + escapeHtml(doc.id) + '" value="' + escapeHtml(feeVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
+              '<td><input type="text" class="admin-inline-input admin-days-input" data-doc-days="' + escapeHtml(doc.id) + '" value="' + escapeHtml(daysVal) + '" ' + (!active ? 'disabled' : '') + '></td>' +
               '<td>' + hoursHtml + '</td>' +
               '<td><span class="doctor-status-pill ' + (active ? 'is-active' : 'is-inactive') + '">' + (active ? 'Active' : 'Inactive') + '</span></td>' +
               '<td>' +
                 '<div class="admin-actions">' +
                   (active ? '<button type="button" class="btn-admin-action btn-admin-confirm" data-doc-save="' + escapeHtml(doc.id) + '">Save</button>' : '') +
                   (active ? '<button type="button" class="btn-admin-action btn-admin-cancel" data-doc-deactivate="' + escapeHtml(doc.id) + '">Deactivate</button>' : '<span class="admin-patient-phone">-</span>') +
+                  (doc.login_username
+                    ? '<span class="admin-login-user" title="Doctor login username">' + escapeHtml(doc.login_username) + '</span>'
+                    : '<button type="button" class="btn-admin-action btn-admin-rx" data-doc-login="' + escapeHtml(doc.id) + '">Create Login</button>') +
                 '</div>' +
               '</td>' +
             '</tr>'
@@ -584,9 +949,12 @@
           if (res.status === 403) { window.location.href = 'index.html'; return; }
           var data = await res.json();
           if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not load doctors.');
-          renderDoctors(Array.isArray(data.doctors) ? data.doctors : []);
+          allDoctors = Array.isArray(data.doctors) ? data.doctors : [];
+          renderDoctors();
+          populateManualDoctorSelect();
         } catch (err) {
-          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="11">' + escapeHtml(err.message || 'Could not load doctors.') + '</td></tr>';
+          allDoctors = [];
+          doctorsBody.innerHTML = '<tr class="admin-empty-row"><td colspan="10">' + escapeHtml(err.message || 'Could not load doctors.') + '</td></tr>';
           showDoctorFeedback(err.message || 'Could not load doctors.', 'error');
         }
       }
@@ -598,7 +966,6 @@
         var qualification = document.getElementById('doc-qualification').value.trim();
         var experience = document.getElementById('doc-experience').value.trim();
         var feeRaw = document.getElementById('doc-fee').value;
-        var timing = document.getElementById('doc-timing').value.trim();
         var days = readSelectedDays();
         var startHour = Number(startHourSelect ? startHourSelect.value : 9);
         var endHour = Number(endHourSelect ? endHourSelect.value : 17);
@@ -609,7 +976,6 @@
         if (!qualification) errors.push('Qualification is required.');
         if (!experience) errors.push('Experience is required.');
         if (feeRaw === '' || !Number.isFinite(fee) || fee < 0) errors.push('Fee must be 0 or more.');
-        if (!timing) errors.push('Timing is required.');
         if (!days.length) errors.push('Select at least one available day.');
         if (endHour < startHour) errors.push('End hour must be after start hour.');
         if (errors.length) { showDoctorFeedback(errors.join(' '), 'error'); return; }
@@ -617,7 +983,7 @@
         showDoctorFeedback('', '');
         try {
           var res = await fetch('/api/admin/doctors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-            body: JSON.stringify({ name: name, department: department, qualification: qualification, experience: experience, fee: fee, timing: timing, available_days: days.join(','), start_hour: startHour, end_hour: endHour }) });
+            body: JSON.stringify({ name: name, department: department, qualification: qualification, experience: experience, fee: fee, available_days: days.join(','), start_hour: startHour, end_hour: endHour }) });
           var data = await res.json().catch(function () { return {}; });
           if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
           if (res.status === 403) { window.location.href = 'index.html'; return; }
@@ -628,29 +994,27 @@
           populateHourSelect(endHourSelect, 17);
           showDoctorFeedback('Doctor added successfully.', 'success');
           await loadDoctors();
+          loadStats();
         } catch (err) { showDoctorFeedback(err.message || 'Could not add doctor.', 'error'); }
         finally { if (addDoctorBtn) { addDoctorBtn.disabled = false; addDoctorBtn.textContent = 'Add Doctor'; } }
       }
 
       async function saveDoctor(id, btn) {
         var feeInput = document.querySelector('[data-doc-fee="' + id + '"]');
-        var timingInput = document.querySelector('[data-doc-timing="' + id + '"]');
         var daysInput = document.querySelector('[data-doc-days="' + id + '"]');
         var startInput = document.querySelector('[data-doc-start-hour="' + id + '"]');
         var endInput = document.querySelector('[data-doc-end-hour="' + id + '"]');
-        if (!feeInput || !timingInput) return;
+        if (!feeInput) return;
         var fee = Number(feeInput.value);
-        var timing = timingInput.value.trim();
         var days = daysInput ? daysInput.value.trim() : '';
         var startHour = startInput ? Number(startInput.value) : 9;
         var endHour = endInput ? Number(endInput.value) : 17;
         if (!Number.isFinite(fee) || fee < 0) { showDoctorFeedback('Fee must be a valid number (0 or more).', 'error'); return; }
-        if (!timing) { showDoctorFeedback('Timing is required.', 'error'); return; }
         if (!days) { showDoctorFeedback('Available days are required.', 'error'); return; }
         if (endHour < startHour) { showDoctorFeedback('End hour must be after start hour.', 'error'); return; }
         btn.disabled = true; btn.textContent = 'Saving...'; showDoctorFeedback('', '');
         try {
-          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fee: fee, timing: timing, available_days: days, start_hour: startHour, end_hour: endHour }) });
+          var res = await fetch('/api/admin/doctors/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fee: fee, available_days: days, start_hour: startHour, end_hour: endHour }) });
           var data = await res.json().catch(function () { return {}; });
           if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
           if (res.status === 403) { window.location.href = 'index.html'; return; }
@@ -671,18 +1035,244 @@
           if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not deactivate doctor.');
           showDoctorFeedback('Doctor deactivated.', 'success');
           await loadDoctors();
+          loadStats();
         } catch (err) { showDoctorFeedback(err.message || 'Could not deactivate doctor.', 'error'); btn.disabled = false; btn.textContent = 'Deactivate'; }
+      }
+
+      if (doctorSearch) {
+        doctorSearch.addEventListener('input', renderDoctors);
       }
 
       document.addEventListener('click', function (e) {
         var saveBtn = e.target.closest('[data-doc-save]');
         if (saveBtn) { saveDoctor(saveBtn.getAttribute('data-doc-save'), saveBtn); return; }
         var deactBtn = e.target.closest('[data-doc-deactivate]');
-        if (deactBtn) { deactivateDoctor(deactBtn.getAttribute('data-doc-deactivate'), deactBtn); }
+        if (deactBtn) { deactivateDoctor(deactBtn.getAttribute('data-doc-deactivate'), deactBtn); return; }
+        var loginBtn = e.target.closest('[data-doc-login]');
+        if (loginBtn) { openDoctorLoginModal(loginBtn.getAttribute('data-doc-login')); }
       });
+
+      // ---------- Doctor login creation (admin) ----------
+      var docLoginModal = document.getElementById('doctor-login-modal');
+      var docLoginForm = document.getElementById('doctor-login-form');
+      var docLoginSubtitle = document.getElementById('doclogin-modal-subtitle');
+      var docLoginUsername = document.getElementById('doclogin-username');
+      var docLoginPassword = document.getElementById('doclogin-password');
+      var docLoginFeedback = document.getElementById('doclogin-feedback');
+      var docLoginSaveBtn = document.getElementById('doclogin-save-btn');
+      var docLoginDoctorId = null;
+
+      function showDocLoginFeedback(message, type) {
+        if (!docLoginFeedback) return;
+        docLoginFeedback.textContent = message || '';
+        docLoginFeedback.className = 'form-status ' + (type ? 'is-' + type : '');
+        docLoginFeedback.hidden = !message;
+      }
+
+      function openDoctorLoginModal(id) {
+        var doc = allDoctors.find(function (d) { return String(d.id) === String(id); });
+        if (!doc || !docLoginModal) return;
+        docLoginDoctorId = Number(id);
+        if (docLoginSubtitle) docLoginSubtitle.textContent = 'Create login for ' + (doc.name || 'this doctor') + ' (#' + doc.id + ').';
+        if (docLoginUsername) docLoginUsername.value = '';
+        if (docLoginPassword) docLoginPassword.value = '';
+        showDocLoginFeedback('', '');
+        docLoginModal.hidden = false;
+        if (docLoginUsername) docLoginUsername.focus();
+      }
+
+      function closeDoctorLoginModal() {
+        if (!docLoginModal) return;
+        docLoginModal.hidden = true;
+        docLoginDoctorId = null;
+      }
+
+      if (docLoginModal) {
+        docLoginModal.addEventListener('click', function (e) {
+          if (e.target && e.target.closest('[data-doclogin-close]')) closeDoctorLoginModal();
+        });
+      }
+
+      if (docLoginForm) {
+        docLoginForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!docLoginDoctorId) return;
+          var username = docLoginUsername ? docLoginUsername.value.trim() : '';
+          var password = docLoginPassword ? docLoginPassword.value : '';
+          if (username.length < 3 || /\s/.test(username)) {
+            showDocLoginFeedback('Username must be at least 3 characters with no spaces.', 'error');
+            return;
+          }
+          if (password.length < 8) {
+            showDocLoginFeedback('Password must be at least 8 characters long.', 'error');
+            return;
+          }
+          if (docLoginSaveBtn) { docLoginSaveBtn.disabled = true; docLoginSaveBtn.textContent = 'Creating...'; }
+          showDocLoginFeedback('', '');
+          try {
+            var res = await fetch('/api/admin/doctors/' + encodeURIComponent(docLoginDoctorId) + '/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ username: username, password: password })
+            });
+            if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
+            if (res.status === 403) { window.location.href = 'index.html'; return; }
+            var data = await res.json().catch(function () { return {}; });
+            if (!res.ok || !data.ok) {
+              throw new Error((data && (data.error || (data.errors && data.errors[0]))) || 'Could not create doctor login.');
+            }
+            closeDoctorLoginModal();
+            showDoctorFeedback('Login created for doctor #' + docLoginDoctorId + ' (username: ' + username + ').', 'success');
+            await loadDoctors();
+          } catch (err) {
+            showDocLoginFeedback(err.message || 'Could not create doctor login.', 'error');
+          } finally {
+            if (docLoginSaveBtn) { docLoginSaveBtn.disabled = false; docLoginSaveBtn.textContent = 'Create Login'; }
+          }
+        });
+      }
 
       if (addDoctorForm) {
         addDoctorForm.addEventListener('submit', function (e) { e.preventDefault(); addDoctor(); });
+      }
+
+      // ---------- Manual / walk-in booking (admin) ----------
+      var manualForm = document.getElementById('manual-booking-form');
+      var manualName = document.getElementById('manual-patient-name');
+      var manualPhone = document.getElementById('manual-patient-phone');
+      var manualDoctor = document.getElementById('manual-doctor');
+      var manualDate = document.getElementById('manual-date');
+      var manualTime = document.getElementById('manual-time');
+      var manualStatus = document.getElementById('manual-status');
+      var manualAvailabilityMsg = document.getElementById('manual-availability-msg');
+      var manualFeedback = document.getElementById('manual-feedback');
+      var manualBookBtn = document.getElementById('manual-book-btn');
+      var manualSlotsRequest = 0;
+
+      function showManualFeedback(message, type) {
+        if (!manualFeedback) return;
+        manualFeedback.textContent = message || '';
+        manualFeedback.className = 'form-status ' + (type ? 'is-' + type : '');
+        manualFeedback.hidden = !message;
+      }
+
+      function setManualAvailabilityMessage(message) {
+        if (!manualAvailabilityMsg) return;
+        manualAvailabilityMsg.textContent = message || '';
+        manualAvailabilityMsg.className = 'availability-message' + (message ? ' is-warning' : '');
+        manualAvailabilityMsg.hidden = !message;
+      }
+
+      function populateManualDoctorSelect() {
+        if (!manualDoctor) return;
+        var current = manualDoctor.value;
+        var active = allDoctors.filter(function (d) { return Number(d.is_active) === 1; });
+        manualDoctor.innerHTML = '<option value="">Select doctor</option>' + active.map(function (d) {
+          return '<option value="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + ' · ' + escapeHtml(d.department || d.specialization || '') + '</option>';
+        }).join('');
+        if (active.some(function (d) { return String(d.id) === String(current); })) manualDoctor.value = current;
+        loadManualSlots();
+      }
+
+      function loadManualSlots() {
+        if (!manualTime) return;
+        var doctorId = manualDoctor ? manualDoctor.value : '';
+        var date = manualDate ? manualDate.value : '';
+        if (!doctorId || !date) {
+          manualTime.innerHTML = '<option value="">Select doctor and date first</option>';
+          manualTime.disabled = true;
+          setManualAvailabilityMessage('');
+          if (manualBookBtn) manualBookBtn.disabled = true;
+          return;
+        }
+        var requestId = ++manualSlotsRequest;
+        fetch('/api/availability?doctor_id=' + encodeURIComponent(doctorId) + '&date=' + encodeURIComponent(date), { credentials: 'same-origin' })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (requestId !== manualSlotsRequest) return;
+            var booked = Array.isArray(data && data.booked) ? data.booked : [];
+            var slots = Array.isArray(data && data.slots) ? data.slots : [];
+            if (!slots.length) {
+              manualTime.innerHTML = '<option value="">No time slots available</option>';
+              manualTime.disabled = true;
+              if (manualBookBtn) manualBookBtn.disabled = true;
+              setManualAvailabilityMessage((data && data.message) || 'No time slots available for this selection.');
+              return;
+            }
+            manualTime.innerHTML = slots.map(function (slot) {
+              var isBooked = booked.indexOf(slot) !== -1;
+              return '<option value="' + escapeHtml(slot) + '"' + (isBooked ? ' disabled' : '') + '>' +
+                escapeHtml(slot) + (isBooked ? ' (Booked)' : '') + '</option>';
+            }).join('');
+            manualTime.disabled = false;
+            if (manualBookBtn) manualBookBtn.disabled = false;
+            setManualAvailabilityMessage('');
+          })
+          .catch(function () {
+            if (requestId !== manualSlotsRequest) return;
+            manualTime.innerHTML = '<option value="">Could not load time slots</option>';
+            manualTime.disabled = true;
+            if (manualBookBtn) manualBookBtn.disabled = true;
+            setManualAvailabilityMessage('Could not load time slots. Please try again.');
+          });
+      }
+
+      if (manualDate) manualDate.min = localDateString();
+      if (manualDoctor) manualDoctor.addEventListener('change', loadManualSlots);
+      if (manualDate) manualDate.addEventListener('change', loadManualSlots);
+
+      if (manualForm) {
+        manualForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var name = manualName ? manualName.value.trim() : '';
+          var phone = manualPhone ? manualPhone.value.trim() : '';
+          var doctorId = manualDoctor ? manualDoctor.value : '';
+          var date = manualDate ? manualDate.value : '';
+          var time = manualTime ? manualTime.value : '';
+          var statusValue = manualStatus ? manualStatus.value : 'pending';
+
+          var errors = [];
+          if (name.length < 2) errors.push('Patient name is required (at least 2 characters).');
+          if (!/^[+\d\s().-]{7,}$/.test(phone)) errors.push('Please enter a valid phone number.');
+          if (!doctorId) errors.push('Please select a doctor.');
+          if (!date) errors.push('Please choose a date.');
+          if (!time || (manualTime && manualTime.selectedOptions[0] && manualTime.selectedOptions[0].disabled)) errors.push('Please choose an available time slot.');
+          if (errors.length) {
+            showManualFeedback(errors.join(' '), 'error');
+            return;
+          }
+
+          if (manualBookBtn) { manualBookBtn.disabled = true; manualBookBtn.textContent = 'Booking...'; }
+          showManualFeedback('', '');
+          try {
+            var res = await fetch('/api/admin/manual-booking', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ patient_name: name, patient_phone: phone, doctor_id: Number(doctorId), date: date, time: time, status: statusValue })
+            });
+            if (res.status === 401) { window.location.href = 'login.html?message=' + encodeURIComponent('Please login as admin.'); return; }
+            if (res.status === 403) { window.location.href = 'index.html'; return; }
+            var data = await res.json().catch(function () { return {}; });
+            if (!res.ok || !data.ok) {
+              var msg = (data && (data.error || (data.errors && data.errors.join(' ')))) || 'Could not book manual appointment.';
+              showManualFeedback(msg, 'error');
+              loadManualSlots();
+              return;
+            }
+            if (manualName) manualName.value = '';
+            if (manualPhone) manualPhone.value = '';
+            showManualFeedback('Manual appointment booked! Token: ' + data.appointmentId + ' (' + name + ').', 'success');
+            loadManualSlots();
+            await loadAppointments();
+            loadStats();
+          } catch (err) {
+            showManualFeedback(err.message || 'Could not book manual appointment.', 'error');
+          } finally {
+            if (manualBookBtn) { manualBookBtn.disabled = false; manualBookBtn.textContent = 'Book Manual Appointment'; }
+          }
+        });
       }
 
       async function init() {
@@ -696,6 +1286,7 @@
         } catch (e) { /* fall through */ }
         loadAppointments();
         loadDoctors();
+        loadStats();
       }
 
       if (document.readyState === 'loading') {

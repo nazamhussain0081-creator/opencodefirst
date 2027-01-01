@@ -108,7 +108,7 @@ function getCurrentUser(req) {
   if (!token) return null;
 
   const row = db.prepare(`
-    SELECT u.id, u.name, u.phone, u.email, u.role, s.expires_at
+    SELECT u.id, u.name, u.phone, u.email, u.role, u.doctor_id, s.expires_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token = ?
@@ -119,7 +119,7 @@ function getCurrentUser(req) {
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     return null;
   }
-  return { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role };
+  return { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role, doctor_id: row.doctor_id };
 }
 
 function safeFilePath(requestPath) {
@@ -204,6 +204,7 @@ function isValidEmail(email) {
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const formatHourLabel = (hour24) => {
   const h = ((Number(hour24) % 24) + 24) % 24;
   const hour12 = h % 12 === 0 ? 12 : h % 12;
@@ -212,21 +213,23 @@ const formatHourLabel = (hour24) => {
 const normalizeAvailableDays = (value) => {
   const raw = String(value || '').trim();
   if (!raw) return [];
-  const out = [];
   const seen = new Set();
   for (const part of raw.split(',')) {
     const key = part.trim().slice(0, 3).toLowerCase();
     const match = DAY_NAMES.find((d) => d.toLowerCase() === key);
-    if (match && !seen.has(match)) {
-      seen.add(match);
-      out.push(match);
-    }
+    if (match) seen.add(match);
   }
-  return out;
+  return DAY_ORDER.filter((d) => seen.has(d));
 };
 const availableDaysText = (value) => {
   const days = normalizeAvailableDays(value);
   return days.length ? days.join(', ') : 'Not set';
+};
+const buildTimingText = (daysValue, startHour, endHour) => {
+  const days = normalizeAvailableDays(daysValue);
+  const { start, end } = getDoctorHours({ start_hour: startHour, end_hour: endHour });
+  const dayPart = days.length ? days.join(', ') : 'Not set';
+  return `${dayPart} · ${formatHourLabel(start)} - ${formatHourLabel(end)}`;
 };
 const parseHour = (value, fallback) => {
   const n = Number(value);
@@ -497,16 +500,16 @@ async function handleLogin(req, res) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
-    if (!isValidEmail(email) || !password) {
+    if (!email || !password) {
       return sendJson(res, 400, { ok: false, errors: ['Wrong email or password'] });
     }
 
-    const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const row = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
     if (!row || !(await verifyPassword(password, row.password))) {
       return sendJson(res, 401, { ok: false, errors: ['Wrong email or password'] });
     }
 
-    const user = { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role };
+    const user = { id: row.id, name: row.name, phone: row.phone, email: row.email, role: row.role, doctor_id: row.doctor_id };
     return sendJson(res, 200, {
       ok: true,
       message: `Welcome back, ${user.name}!`,
@@ -552,15 +555,34 @@ function requireAdmin(req, res) {
   return user;
 }
 
+function requireDoctor(req, res) {
+  const user = getCurrentUser(req);
+  if (!user) {
+    sendJson(res, 401, { ok: false, error: 'Please login first' });
+    return null;
+  }
+  if (user.role !== 'doctor') {
+    sendJson(res, 403, { ok: false, error: 'Doctor access required' });
+    return null;
+  }
+  const doctorId = Number(user.doctor_id);
+  if (!Number.isInteger(doctorId) || doctorId < 1) {
+    sendJson(res, 403, { ok: false, error: 'Doctor account is not linked to a doctor record' });
+    return null;
+  }
+  return { ...user, doctor_id: doctorId };
+}
+
 function normalizeDoctor(row) {
   if (!row) return row;
   const { start, end } = getDoctorHours(row);
+  const timing = buildTimingText(row.available_days, start, end);
   return {
     ...row,
     department: row.department || row.specialization || '',
     specialization: row.specialization || row.department || '',
-    timing: row.timing || row.available_time || '',
-    available_time: row.available_time || row.timing || '',
+    timing,
+    available_time: timing,
     available_days: availableDaysText(row.available_days),
     start_hour: start,
     end_hour: end,
@@ -568,6 +590,31 @@ function normalizeDoctor(row) {
     fee: Number(row.fee || 0),
     is_active: Number(row.is_active == null ? 1 : row.is_active)
   };
+}
+
+function savePrescription(appointmentId, medicine, dosage, notes) {
+  const existing = db.prepare('SELECT id FROM prescriptions WHERE appointment_id = ?').get(appointmentId);
+  let prescription;
+  if (existing) {
+    db.prepare('UPDATE prescriptions SET medicine = ?, dosage = ?, notes = ? WHERE appointment_id = ?')
+      .run(medicine, dosage, notes, appointmentId);
+    prescription = db.prepare('SELECT * FROM prescriptions WHERE appointment_id = ?').get(appointmentId);
+  } else {
+    const result = db.prepare('INSERT INTO prescriptions (appointment_id, medicine, dosage, notes) VALUES (?, ?, ?, ?)')
+      .run(appointmentId, medicine, dosage, notes);
+    prescription = db.prepare('SELECT * FROM prescriptions WHERE id = ?').get(Number(result.lastInsertRowid));
+  }
+  try {
+    db.prepare("UPDATE appointments SET status = 'completed' WHERE id = ?").run(appointmentId);
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE')) {
+      const conflict = new Error('This time slot is already booked for this doctor.');
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw err;
+  }
+  return { prescription, created: !existing };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -614,7 +661,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (pathname === '/api/admin/doctors' || pathname === '/api/admin/doctors/')) {
     const admin = requireAdmin(req, res);
     if (!admin) return;
-    const rows = db.prepare('SELECT * FROM doctors ORDER BY id DESC').all().map(normalizeDoctor);
+    const rows = db.prepare(`
+      SELECT d.*, u.email AS login_username, u.id AS login_user_id
+      FROM doctors d
+      LEFT JOIN users u ON u.doctor_id = d.id AND u.role = 'doctor'
+      ORDER BY d.id DESC
+    `).all().map(normalizeDoctor);
     return sendJson(res, 200, { ok: true, doctors: rows });
   }
 
@@ -628,13 +680,13 @@ const server = http.createServer(async (req, res) => {
       const qualification = String(body.qualification || '').trim();
       const experience = String(body.experience || '').trim();
       const fee = Number(body.fee);
-      const timing = String(body.timing || body.available_time || '').trim();
       const days = Array.isArray(body.available_days) || Array.isArray(body.availableDays)
         ? normalizeAvailableDays([].concat(body.available_days ?? body.availableDays).join(','))
         : normalizeAvailableDays(body.available_days ?? body.availableDays);
       const availableDays = days.length ? days.join(',') : 'Mon,Tue,Wed,Thu,Fri,Sat';
       const startHour = parseHour(body.start_hour ?? body.startHour, 9);
       const endHour = parseHour(body.end_hour ?? body.endHour, 17);
+      const timing = buildTimingText(availableDays, startHour, endHour);
 
       const errors = [];
       if (name.length < 2) errors.push('Doctor name is required.');
@@ -642,7 +694,6 @@ const server = http.createServer(async (req, res) => {
       if (!qualification) errors.push('Qualification is required.');
       if (!experience) errors.push('Experience is required.');
       if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
-      if (!timing) errors.push('Timing is required.');
       if (!days.length) errors.push('Please select at least one available day.');
       if ((body.start_hour !== undefined && !Number.isInteger(Number(body.start_hour))) || startHour < 0 || startHour > 23) errors.push('Start hour must be between 0 and 23.');
       if ((body.end_hour !== undefined && !Number.isInteger(Number(body.end_hour))) || endHour < 0 || endHour > 23) errors.push('End hour must be between 0 and 23.');
@@ -658,6 +709,50 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       const status = err.message === 'Payload too large' ? 413 : 400;
       return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+  }
+
+  if (req.method === 'POST' && /^\/api\/admin\/doctors\/\d+\/login\/?$/.test(pathname)) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+    const parts = pathname.split('/').filter(Boolean); // [api,admin,doctors,:id,login]
+    const doctorId = Number(parts[3]);
+    const doctor = db.prepare('SELECT id, name FROM doctors WHERE id = ?').get(doctorId);
+    if (!doctor) return sendJson(res, 404, { ok: false, error: 'Doctor not found' });
+
+    let body;
+    try {
+      body = await parseBody(req);
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+
+    const username = String(body.username ?? body.email ?? '').trim().toLowerCase();
+    const password = String(body.password || '');
+    const errors = [];
+    if (username.length < 3 || /\s/.test(username)) errors.push('Username must be at least 3 characters with no spaces.');
+    if (password.length < 8) errors.push('Password must be at least 8 characters long.');
+    if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+    const existingLogin = db.prepare("SELECT id, email FROM users WHERE doctor_id = ? AND role = 'doctor'").get(doctorId);
+    if (existingLogin) return sendJson(res, 409, { ok: false, error: 'This doctor already has a login: ' + existingLogin.email });
+    const takenUsername = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(username);
+    if (takenUsername) return sendJson(res, 409, { ok: false, error: 'Username is already taken' });
+
+    const passwordHash = await hashPassword(password);
+    try {
+      const result = db.prepare(`
+        INSERT INTO users (name, phone, email, password, role, doctor_id)
+        VALUES (?, ?, ?, ?, 'doctor', ?)
+      `).run(doctor.name, '0000000000', username, passwordHash, doctorId);
+      return sendJson(res, 201, {
+        ok: true,
+        message: 'Login created for ' + doctor.name,
+        user: { id: Number(result.lastInsertRowid), name: doctor.name, email: username, role: 'doctor', doctor_id: doctorId }
+      });
+    } catch (err) {
+      return sendJson(res, 409, { ok: false, error: 'Username is already taken' });
     }
   }
 
@@ -692,9 +787,6 @@ const server = http.createServer(async (req, res) => {
         const qualification = body.qualification !== undefined ? String(body.qualification).trim() : (existing.qualification || '');
         const experience = body.experience !== undefined ? String(body.experience).trim() : (existing.experience || '');
         const fee = body.fee !== undefined ? Number(body.fee) : Number(existing.fee || 0);
-        const timing = body.timing !== undefined || body.available_time !== undefined
-          ? String(body.timing ?? body.available_time).trim()
-          : (existing.timing || existing.available_time || '');
         const hasDays = body.available_days !== undefined || body.availableDays !== undefined;
         const days = hasDays
           ? (Array.isArray(body.available_days ?? body.availableDays)
@@ -708,6 +800,7 @@ const server = http.createServer(async (req, res) => {
         const endHour = body.end_hour !== undefined || body.endHour !== undefined
           ? parseHour(body.end_hour ?? body.endHour, -1)
           : getDoctorHours(existing).end;
+        const timing = buildTimingText(availableDays, startHour, endHour);
 
         const errors = [];
         if (name.length < 2) errors.push('Doctor name is required.');
@@ -715,7 +808,6 @@ const server = http.createServer(async (req, res) => {
         if (!qualification) errors.push('Qualification is required.');
         if (!experience) errors.push('Experience is required.');
         if (!Number.isFinite(fee) || fee < 0) errors.push('Fee must be a valid number (0 or more).');
-        if (!timing) errors.push('Timing is required.');
         if (hasDays && !days.length) errors.push('Please select at least one available day.');
         if (startHour < 0 || startHour > 23) errors.push('Start hour must be between 0 and 23.');
         if (endHour < 0 || endHour > 23) errors.push('End hour must be between 0 and 23.');
@@ -747,13 +839,40 @@ const server = http.createServer(async (req, res) => {
     if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
     const rows = db.prepare(`
       SELECT a.id, a.date, a.time, a.status, a.created_at,
-             d.name AS doctor_name, d.specialization AS department
+             a.patient_name AS manual_patient_name, a.patient_phone AS manual_patient_phone,
+             a.booking_type, u.name AS user_patient_name, u.phone AS user_patient_phone,
+             d.name AS doctor_name, d.specialization AS department,
+             p.id AS prescription_id, p.medicine AS prescription_medicine,
+             p.dosage AS prescription_dosage, p.notes AS prescription_notes,
+             p.created_at AS prescription_created_at
       FROM appointments a
       JOIN doctors d ON d.id = a.doctor_id
+      LEFT JOIN users u ON u.id = a.patient_id
+      LEFT JOIN prescriptions p ON p.appointment_id = a.id
       WHERE a.patient_id = ?
       ORDER BY a.date DESC, a.time DESC, a.id DESC
     `).all(user.id);
-    return sendJson(res, 200, { ok: true, appointments: rows });
+    const appointments = rows.map((row) => ({
+      id: row.id,
+      date: row.date,
+      time: row.time,
+      status: row.status,
+      created_at: row.created_at,
+      patient_name: row.manual_patient_name || row.user_patient_name || 'Unknown patient',
+      patient_phone: row.manual_patient_phone || row.user_patient_phone || '-',
+      booking_type: row.booking_type || 'Online',
+      doctor_name: row.doctor_name,
+      department: row.department,
+      prescription: row.prescription_id == null ? null : {
+        id: row.prescription_id,
+        appointment_id: row.id,
+        medicine: row.prescription_medicine,
+        dosage: row.prescription_dosage,
+        notes: row.prescription_notes,
+        created_at: row.prescription_created_at
+      }
+    }));
+    return sendJson(res, 200, { ok: true, appointments });
   }
 
   if (req.method === 'POST' && pathname.startsWith('/api/appointments/') && pathname.endsWith('/cancel')) {
@@ -776,20 +895,167 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Admin-only endpoints.
+  if (req.method === 'POST' && (pathname === '/api/admin/manual-booking' || pathname === '/api/admin/manual-booking/')) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+
+    let body;
+    try {
+      body = await parseBody(req);
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+
+    const patientName = String(body.patient_name || body.patientName || '').trim();
+    const patientPhone = String(body.patient_phone || body.patientPhone || '').trim();
+    const doctorId = Number(body.doctor_id ?? body.doctorId);
+    const date = String(body.date || '').trim();
+    const time = String(body.time || '').trim();
+    const statusValue = String(body.status || 'pending').trim().toLowerCase();
+
+    const errors = [];
+    if (patientName.length < 2) errors.push('Patient name is required (at least 2 characters).');
+    if (!/^[+\d\s().-]{7,}$/.test(patientPhone)) errors.push('Please enter a valid phone number.');
+    if (!Number.isInteger(doctorId) || doctorId < 1) errors.push('Please select a doctor.');
+    const dateError = validateBookingDate(date);
+    if (dateError) errors.push(dateError);
+    if (!['pending', 'confirmed'].includes(statusValue)) errors.push('Status must be pending or confirmed.');
+    if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+    const doctor = db.prepare('SELECT * FROM doctors WHERE id = ?').get(doctorId);
+    if (!doctor || Number(doctor.is_active) === 0) {
+      return sendJson(res, 400, { ok: false, error: 'Selected doctor was not found or is inactive.', errors: ['Selected doctor was not found or is inactive.'] });
+    }
+
+    const dayName = getDayNameForDate(date);
+    const availableDays = normalizeAvailableDays(doctor.available_days);
+    if (!dayName || !availableDays.includes(dayName)) {
+      const msg = `Doctor is not available on this day. Available days: ${availableDaysText(doctor.available_days)}`;
+      return sendJson(res, 400, { ok: false, error: msg, errors: [msg] });
+    }
+
+    const { start, end } = getDoctorHours(doctor);
+    const allowedSlots = buildTimeSlots(start, end);
+    const parsedTime = parseTimeTo24Hour(time);
+    if (!allowedSlots.includes(time) || !parsedTime || parsedTime.hour < start || parsedTime.hour > end || parsedTime.minute !== 0) {
+      const msg = `Selected time is outside the doctor's hours (${formatHourLabel(start)} - ${formatHourLabel(end)}).`;
+      return sendJson(res, 400, { ok: false, error: msg, errors: [msg] });
+    }
+
+    const conflict = db.prepare(`
+      SELECT id FROM appointments
+      WHERE doctor_id = ? AND date = ? AND time = ? AND status != 'cancelled'
+    `).get(doctorId, date, time);
+    if (conflict) {
+      return sendJson(res, 409, {
+        ok: false,
+        message: 'This time slot is already booked for this doctor. Please choose another time.',
+        error: 'This time slot is already booked for this doctor. Please choose another time.'
+      });
+    }
+
+    try {
+      const result = db.prepare(`
+        INSERT INTO appointments (patient_id, patient_name, patient_phone, doctor_id, date, time, status, booking_type)
+        VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Manual')
+      `).run(patientName, patientPhone, doctorId, date, time, statusValue);
+
+      const id = Number(result.lastInsertRowid);
+      const reference = `APT-${100 + id}`;
+      return sendJson(res, 201, {
+        ok: true,
+        appointmentId: reference,
+        message: `Manual appointment booked! Token: ${reference} | ${patientName} | Doctor: ${doctor.name} | ${date} ${time} | Status: ${statusValue}`,
+        appointment: {
+          id,
+          reference,
+          patient_id: null,
+          patient_name: patientName,
+          patient_phone: patientPhone,
+          doctor_id: doctorId,
+          doctor: doctor.name,
+          date,
+          time,
+          status: statusValue,
+          booking_type: 'Manual'
+        }
+      });
+    } catch (err) {
+      if (String(err.message || '').includes('UNIQUE')) {
+        return sendJson(res, 409, {
+          ok: false,
+          message: 'This time slot is already booked for this doctor. Please choose another time.',
+          error: 'This time slot is already booked for this doctor. Please choose another time.'
+        });
+      }
+      throw err;
+    }
+  }
+
+  if (req.method === 'GET' && (pathname === '/api/admin/stats' || pathname === '/api/admin/stats/')) {
+    const user = getCurrentUser(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
+    if (user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Admin access required' });
+
+    const today = localDateString();
+    const totalDoctors = Number(db.prepare('SELECT COUNT(*) AS count FROM doctors WHERE COALESCE(is_active, 1) = 1').get().count);
+    const totalPatients = Number(db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'patient'").get().count);
+    const todayAppointments = Number(db.prepare("SELECT COUNT(*) AS count FROM appointments WHERE date = ? AND status != 'cancelled'").get(today).count);
+    const pendingAppointments = Number(db.prepare("SELECT COUNT(*) AS count FROM appointments WHERE LOWER(status) = 'pending'").get().count);
+    const cancelledToday = Number(db.prepare("SELECT COUNT(*) AS count FROM appointments WHERE date = ? AND LOWER(status) = 'cancelled'").get(today).count);
+
+    return sendJson(res, 200, {
+      ok: true,
+      totalDoctors,
+      totalPatients,
+      todayAppointments,
+      pendingAppointments,
+      cancelledToday
+    });
+  }
+
   if (req.method === 'GET' && (pathname === '/api/admin/appointments' || pathname === '/api/admin/appointments/')) {
     const user = getCurrentUser(req);
     if (!user) return sendJson(res, 401, { ok: false, error: 'Please login first' });
     if (user.role !== 'admin') return sendJson(res, 403, { ok: false, error: 'Admin access required' });
     const rows = db.prepare(`
       SELECT a.id, a.date, a.time, a.status, a.created_at,
-             u.name AS patient_name, u.phone AS patient_phone, u.email AS patient_email,
-             d.name AS doctor_name, d.specialization AS department
+             a.patient_name AS manual_patient_name, a.patient_phone AS manual_patient_phone,
+             a.booking_type,
+             u.name AS user_patient_name, u.phone AS user_patient_phone, u.email AS patient_email,
+             d.name AS doctor_name, d.specialization AS department,
+             p.id AS prescription_id, p.medicine AS prescription_medicine,
+             p.dosage AS prescription_dosage, p.notes AS prescription_notes,
+             p.created_at AS prescription_created_at
       FROM appointments a
       LEFT JOIN users u ON u.id = a.patient_id
       JOIN doctors d ON d.id = a.doctor_id
+      LEFT JOIN prescriptions p ON p.appointment_id = a.id
       ORDER BY a.created_at DESC, a.id DESC
     `).all();
-    return sendJson(res, 200, { ok: true, appointments: rows });
+    const appointments = rows.map((row) => ({
+      id: row.id,
+      date: row.date,
+      time: row.time,
+      status: row.status,
+      created_at: row.created_at,
+      patient_name: row.manual_patient_name || row.user_patient_name || 'Unknown patient',
+      patient_phone: row.manual_patient_phone || row.user_patient_phone || '-',
+      patient_email: row.patient_email,
+      booking_type: row.booking_type || 'Online',
+      doctor_name: row.doctor_name,
+      department: row.department,
+      prescription: row.prescription_id == null ? null : {
+        id: row.prescription_id,
+        appointment_id: row.id,
+        medicine: row.prescription_medicine,
+        dosage: row.prescription_dosage,
+        notes: row.prescription_notes,
+        created_at: row.prescription_created_at
+      }
+    }));
+    return sendJson(res, 200, { ok: true, appointments });
   }
 
   if ((req.method === 'PATCH' || req.method === 'POST') && pathname.startsWith('/api/admin/appointments/') && (pathname.endsWith('/status') || pathname.endsWith('/status/'))) {
@@ -824,6 +1090,135 @@ const server = http.createServer(async (req, res) => {
 
     db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(nextStatus, id);
     return sendJson(res, 200, { ok: true, message: 'Appointment status updated', appointment: { id, status: nextStatus } });
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/admin/prescriptions' || pathname === '/api/admin/prescriptions/')) {
+    const admin = requireAdmin(req, res);
+    if (!admin) return;
+
+    let body;
+    try {
+      body = await parseBody(req);
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+
+    const appointmentId = Number(body.appointment_id ?? body.appointmentId);
+    const medicine = String(body.medicine || '').trim();
+    const dosage = String(body.dosage || '').trim();
+    const notes = String(body.notes || '').trim();
+
+    const errors = [];
+    if (!Number.isInteger(appointmentId) || appointmentId < 1) errors.push('Valid appointment_id is required.');
+    if (!medicine) errors.push('Medicine is required.');
+    if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+    const appt = db.prepare('SELECT id, status FROM appointments WHERE id = ?').get(appointmentId);
+    if (!appt) return sendJson(res, 404, { ok: false, error: 'Appointment not found' });
+    if (String(appt.status).toLowerCase() === 'cancelled') {
+      return sendJson(res, 400, { ok: false, error: 'Cancelled appointment cannot be changed' });
+    }
+
+    try {
+      const { prescription, created } = savePrescription(appointmentId, medicine, dosage, notes);
+      return sendJson(res, created ? 201 : 200, {
+        ok: true,
+        created,
+        message: created ? 'Prescription saved and appointment marked as completed.' : 'Prescription updated and appointment marked as completed.',
+        prescription,
+        appointment: { id: appointmentId, status: 'completed' }
+      });
+    } catch (err) {
+      return sendJson(res, err.statusCode || 400, { ok: false, error: err.message || 'Could not save prescription.' });
+    }
+  }
+
+  // Doctor endpoints: doctor_id always comes from the session, never the request.
+  if (req.method === 'GET' && (pathname === '/api/doctor/appointments' || pathname === '/api/doctor/appointments/')) {
+    const doctor = requireDoctor(req, res);
+    if (!doctor) return;
+    const doctorRow = db.prepare('SELECT id, name FROM doctors WHERE id = ?').get(doctor.doctor_id);
+    if (!doctorRow) return sendJson(res, 403, { ok: false, error: 'Doctor account is not linked to a doctor record' });
+
+    const rows = db.prepare(`
+      SELECT a.id, a.date, a.time, a.status, a.created_at,
+             a.patient_name AS manual_patient_name, a.patient_phone AS manual_patient_phone,
+             a.booking_type,
+             u.name AS user_patient_name, u.phone AS user_patient_phone,
+             p.id AS prescription_id, p.medicine AS prescription_medicine,
+             p.dosage AS prescription_dosage, p.notes AS prescription_notes,
+             p.created_at AS prescription_created_at
+      FROM appointments a
+      LEFT JOIN users u ON u.id = a.patient_id
+      LEFT JOIN prescriptions p ON p.appointment_id = a.id
+      WHERE a.doctor_id = ?
+      ORDER BY a.date DESC, a.time DESC, a.id DESC
+    `).all(doctor.doctor_id);
+    const appointments = rows.map((row) => ({
+      id: row.id,
+      date: row.date,
+      time: row.time,
+      status: row.status,
+      created_at: row.created_at,
+      patient_name: row.manual_patient_name || row.user_patient_name || 'Unknown patient',
+      patient_phone: row.manual_patient_phone || row.user_patient_phone || '-',
+      booking_type: row.booking_type || 'Online',
+      prescription: row.prescription_id == null ? null : {
+        id: row.prescription_id,
+        appointment_id: row.id,
+        medicine: row.prescription_medicine,
+        dosage: row.prescription_dosage,
+        notes: row.prescription_notes,
+        created_at: row.prescription_created_at
+      }
+    }));
+    return sendJson(res, 200, { ok: true, doctorName: doctorRow.name, doctorId: doctorRow.id, appointments });
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/doctor/prescriptions' || pathname === '/api/doctor/prescriptions/')) {
+    const doctor = requireDoctor(req, res);
+    if (!doctor) return;
+
+    let body;
+    try {
+      body = await parseBody(req);
+    } catch (err) {
+      const status = err.message === 'Payload too large' ? 413 : 400;
+      return sendJson(res, status, { ok: false, error: err.message || 'Bad request' });
+    }
+
+    const appointmentId = Number(body.appointment_id ?? body.appointmentId);
+    const medicine = String(body.medicine || '').trim();
+    const dosage = String(body.dosage || '').trim();
+    const notes = String(body.notes || '').trim();
+
+    const errors = [];
+    if (!Number.isInteger(appointmentId) || appointmentId < 1) errors.push('Valid appointment_id is required.');
+    if (!medicine) errors.push('Medicine is required.');
+    if (errors.length) return sendJson(res, 400, { ok: false, errors, error: errors[0] });
+
+    const appt = db.prepare('SELECT id, doctor_id, status FROM appointments WHERE id = ?').get(appointmentId);
+    if (!appt) return sendJson(res, 404, { ok: false, error: 'Appointment not found' });
+    if (Number(appt.doctor_id) !== doctor.doctor_id) {
+      return sendJson(res, 403, { ok: false, error: 'You can only add prescriptions for your own appointments' });
+    }
+    if (String(appt.status).toLowerCase() === 'cancelled') {
+      return sendJson(res, 400, { ok: false, error: 'Cancelled appointment cannot be changed' });
+    }
+
+    try {
+      const { prescription, created } = savePrescription(appointmentId, medicine, dosage, notes);
+      return sendJson(res, created ? 201 : 200, {
+        ok: true,
+        created,
+        message: created ? 'Prescription saved and appointment marked as completed.' : 'Prescription updated and appointment marked as completed.',
+        prescription,
+        appointment: { id: appointmentId, status: 'completed' }
+      });
+    } catch (err) {
+      return sendJson(res, err.statusCode || 400, { ok: false, error: err.message || 'Could not save prescription.' });
+    }
   }
 
   if (req.method === 'GET' && pathname === '/api/appointments') {

@@ -198,6 +198,7 @@
         var s = String(status || '').toLowerCase();
         if (s === 'confirmed') return 'is-confirmed';
         if (s === 'cancelled') return 'is-cancelled';
+        if (s === 'completed') return 'is-completed';
         return 'is-pending';
       }
 
@@ -227,6 +228,15 @@
         list.forEach(function (appt) {
           var status = String(appt.status || 'pending').toLowerCase();
           var isCancelled = status === 'cancelled';
+          var rx = appt.prescription;
+          var prescriptionHtml = rx
+            ? '<div class="appt-prescription">' +
+                '<h4 class="appt-prescription-title">Prescription</h4>' +
+                '<div class="appt-prescription-row"><span>Medicine</span><strong>' + escapeHtml(rx.medicine || '-') + '</strong></div>' +
+                '<div class="appt-prescription-row"><span>Dosage</span><span>' + escapeHtml(rx.dosage || '-') + '</span></div>' +
+                '<div class="appt-prescription-row"><span>Notes</span><span>' + escapeHtml(rx.notes || '-') + '</span></div>' +
+              '</div>'
+            : '';
           html +=
             '<article class="appointment-card reveal is-visible" data-appt-id="' + escapeHtml(appt.id) + '">' +
               '<div class="appt-card-top">' +
@@ -252,6 +262,7 @@
                   '<span>' + escapeHtml(appt.time || '-') + '</span>' +
                 '</div>' +
               '</div>' +
+              prescriptionHtml +
               '<div class="appt-actions">' +
                 (isCancelled
                   ? '<span class="appt-cancelled-note">This appointment has been cancelled.</span>'

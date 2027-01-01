@@ -247,6 +247,11 @@
     return out;
   };
   const availableDaysText = (value) => normalizeAvailableDays(value).join(', ') || 'Not set';
+  const generateTimingText = (daysValue, startHour, endHour) => {
+    const days = normalizeAvailableDays(daysValue);
+    const dayPart = days.length ? days.join(', ') : 'Not set';
+    return `${dayPart} · ${formatHourLabel(startHour)} - ${formatHourLabel(endHour)}`;
+  };
   const buildTimeSlots = (startHour, endHour) => {
     const slots = [];
     for (let hour24 = startHour; hour24 <= endHour; hour24++) slots.push(formatHourLabel(hour24));
@@ -699,8 +704,8 @@
         const dept = d.department || d.specialization || 'General';
         const qual = d.qualification || dept;
         const exp = d.experience || '-';
-        const days = d.available_days || 'Contact hospital';
-        const timing = d.timing || d.available_time || '';
+        const days = availableDaysText(d.available_days);
+        const timing = generateTimingText(d.available_days, d.start_hour, d.end_hour);
         const fee = Number(d.fee || 0);
         const img = DOCTOR_IMAGES[name] || PLACEHOLDER_IMG;
         const delay = (0.05 + (i % 4) * 0.07).toFixed(2);
@@ -714,8 +719,7 @@
               '<p><strong>Department:</strong> ' + esc(dept) + '</p>' +
               '<p><strong>Experience:</strong> ' + esc(exp) + '</p>' +
               '<p><strong>Available Days:</strong> ' + esc(days) + '</p>' +
-              '<p><strong>Available Hours:</strong> ' + esc(formatHourLabel(d.start_hour)) + ' - ' + esc(formatHourLabel(d.end_hour)) + ' (one slot per hour)</p>' +
-              (timing ? '<p><strong>Timing:</strong> ' + esc(timing) + '</p>' : '') +
+              '<p><strong>Timing:</strong> ' + esc(timing) + '</p>' +
               (fee > 0 ? '<p><strong>Fee:</strong> $' + esc(String(fee)) + '</p>' : '') +
             '</div>' +
           '</div>' +
@@ -845,6 +849,7 @@
       if (user) {
         document.body.classList.add('is-logged-in');
         if (user.role === 'admin') document.body.classList.add('is-admin');
+        if (user.role === 'doctor') document.body.classList.add('is-doctor');
         if (nameEl) nameEl.textContent = user.name;
         showWelcomeIfRequested(user);
       }

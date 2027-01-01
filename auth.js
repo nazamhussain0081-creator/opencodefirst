@@ -119,7 +119,7 @@
       const password = qs('#login-password', form) ? qs('#login-password', form).value : '';
 
       const errors = {};
-      if (!isValidEmail(email)) errors['login-email'] = 'Please enter a valid email address.';
+      if (!email) errors['login-email'] = 'Please enter your email or username.';
       if (!password) errors['login-password'] = 'Please enter your password.';
 
       const keys = Object.keys(errors);
@@ -145,7 +145,10 @@
           setStatus(statusEl, msg, 'error');
           return;
         }
-        window.location.href = 'index.html?welcome=1';
+        const role = String((data.user && data.user.role) || '').toLowerCase();
+        if (role === 'doctor') window.location.href = 'doctor.html';
+        else if (role === 'admin') window.location.href = 'admin.html';
+        else window.location.href = 'dashboard.html';
       } catch (err) {
         setStatus(statusEl, 'Unable to log in right now. Please try again.', 'error');
       } finally {
